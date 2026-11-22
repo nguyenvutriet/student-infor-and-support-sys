@@ -132,7 +132,7 @@ public class ForgotPasswordService {
                     throw otpExceeded();
                 }
                 throw new ForgotPasswordException(HttpStatus.BAD_REQUEST, "OTP_INVALID", "otp", MSG_OTP_WRONG)
-                        .attemptsLeft(maxOtpAttempts - session.failedAttempts);   // 6.2
+                        .attemptsLeft(maxOtpAttempts - session.failedAttempts);
             }
 
             session.otpHash = null;
