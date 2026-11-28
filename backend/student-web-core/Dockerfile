@@ -1,18 +1,29 @@
-FROM maven:3.9-eclipse-temurin-21 AS build
+# Use an official Maven image to build the Spring Boot application
+FROM maven:3.9.9-eclipse-temurin-21 AS build
 
+# Set the working directory
 WORKDIR /app
 
+# Copy the pom.xml and install dependencies
+COPY maven-settings.xml /usr/share/maven/conf/settings.xml
 COPY pom.xml .
+RUN mvn dependency:go-offline
+
+#  Copy the source code and build the application
 COPY src ./src
+RUN mvn package -DskipTests
 
-RUN mvn clean package -DskipTests
-
+# Use an official OpenJDK image to run the Spring Boot application
 FROM eclipse-temurin:21-jre
 
+# Set the working directory
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+# Copy the built JAR file from the build stage
+COPY --from=build /app/target/student-web-core-0.0.1-SNAPSHOT.jar .
 
+# Expose the application port
 EXPOSE 8080
 
-ENTRYPOINT ["sh", "-c", "java -jar app.jar --server.port=${PORT:-8080}"]
+# Set the entry point to run the Spring Boot application
+ENTRYPOINT ["java", "-jar", "student-web-core-0.0.1-SNAPSHOT.jar"]

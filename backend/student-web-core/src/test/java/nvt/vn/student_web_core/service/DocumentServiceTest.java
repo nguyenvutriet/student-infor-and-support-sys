@@ -41,6 +41,9 @@ class DocumentServiceTest {
     @Mock
     private CloudinaryService cloudinaryService;
 
+    @Mock
+    private NotificationService notificationService;
+
     @InjectMocks
     private DocumentService documentService;
 
