@@ -1,8 +1,9 @@
 import api from "../../api/api";
-import { getUserRole, ROLE_HOME } from "../../utils/roles";
-import { clearUser, saveUser } from "../../utils/authStorage";
+import { getHomePath, getUserRole, ROLE_HOME } from "../../utils/roles";
 import { FORUM_FEATURES, normalizeComment, normalizePost, normalizePostPage } from "../../components/commom/forum/forumUtils";
 import {  normalizeNotificationPage } from "../../components/commom/notification/notificationUtils";
+import { parseForgotError, toOtpMeta } from "../../utils/forgotPasswordUtils";
+import { PASSWORD_MESSAGES, validateChangePassword } from "../../utils/passwordRules";
 
 
 const FORUM_PAGE_SIZE = 10;
@@ -12,6 +13,21 @@ const isNotFound = (error) =>
 const currentUserId = (getState) => getState().auth?.user?.userId;
 
 const NOTI_PAGE_SIZE = 10;
+
+const BASE = "/auth/forgot-password";
+export const setForgotStep = (step) => ({ type: "FORGOT_STEP_SET", payload: step });
+export const setForgotErrors = (scope, errors) => ({ type: "FORGOT_ERRORS_SET", payload: { scope, errors } });
+export const clearForgotError = (scope, field) => ({ type: "FORGOT_ERROR_CLEAR", payload: { scope, field } });
+export const setForgotOtpError = (message) => ({ type: "FORGOT_OTP_ERROR_SET", payload: message });
+export const clearForgotOtpError = () => ({ type: "FORGOT_OTP_ERROR_CLEAR" });
+export const clearForgotPassword = () => ({ type: "FORGOT_CLEAR" });
+
+const FIELDS = ["currentPassword", "newPassword", "confirmPassword"];
+
+export const openChangePassword = () => ({ type: "CHANGE_PASSWORD_OPEN" });
+export const closeChangePassword = () => ({ type: "CHANGE_PASSWORD_CLOSE" });
+export const clearChangePasswordError = (field) => ({ type: "CHANGE_PASSWORD_CLEAR_ERROR", payload: field });
+
 
 export const authUser = (sendData, toast, navigate, setLoader, onLocked) => async (dispatch) => {
 
@@ -25,9 +41,6 @@ export const authUser = (sendData, toast, navigate, setLoader, onLocked) => asyn
             toast.error("Tài khoản chưa được phân quyền hợp lệ, vui lòng liên hệ quản trị viên");
             return;
         }
-
-
-        saveUser(user);
 
         dispatch({
             type: "LOGIN_USER",
@@ -68,11 +81,26 @@ export const logoutUser = (navigate) => async (dispatch) => {
     } catch (error) {
         console.error("Logout error:", error);
     }
-    clearUser();
     dispatch({
         type: "LOGOUT_USER"
     });
     navigate("/login", { replace: true });
+}
+
+export const restoreSession = () => async (dispatch) => {
+    if (window.location.pathname.startsWith("/oauth2/redirect")) {
+        dispatch({ type: "AUTH_CHECK_DONE" });
+        return;
+    }
+    try {
+        const { data } = await api.get("/auth/user", { skipAuthRedirect: true });
+        const user = { ...data };
+        delete user.jwtToken;
+        if (!getUserRole(user)) throw new Error("No valid role");
+        dispatch({ type: "LOGIN_USER", payload: user });
+    } catch {
+        dispatch({ type: "AUTH_CHECK_DONE" });
+    }
 }
 
 export const loadOAuthUser = (toast, navigate) => async (dispatch) => {
@@ -83,13 +111,11 @@ export const loadOAuthUser = (toast, navigate) => async (dispatch) => {
 
         const role = getUserRole(user);
         if (!role) {
-            clearUser();
             toast.error("Tài khoản chưa được phân quyền hợp lệ, vui lòng liên hệ quản trị viên");
             navigate("/login", { replace: true });
             return;
         }
 
-        saveUser(user);
         dispatch({
             type: "LOGIN_USER",
             payload: user
@@ -97,7 +123,6 @@ export const loadOAuthUser = (toast, navigate) => async (dispatch) => {
         navigate(ROLE_HOME[role], { replace: true });
     } catch (error) {
         console.error("OAuth2 login error:", error);
-        clearUser();
         toast.error("Không thể hoàn tất đăng nhập bằng Google, vui lòng thử lại");
         navigate("/login", { replace: true });
     }
@@ -297,5 +322,121 @@ export const openNotification = (noti, toast) => async (dispatch) => {
     } catch (error) {
         dispatch({ type: "NOTI_MARK_UNREAD", payload: noti.notiId });
         toast?.error(apiMessage(error, "Không thể đánh dấu đã đọc"));
+    }
+};
+
+export const requestForgotOtp = (account, toast) => async (dispatch) => {
+    dispatch({ type: "FORGOT_INFO_REQUEST" });
+    try {
+        const { data } = await api.post(`${BASE}/request`, account);
+        dispatch({ type: "FORGOT_INFO_SUCCESS", payload: { account, meta: toOtpMeta(data) } });
+        toast.success(data.message);
+        return true;
+    } catch (error) {
+        const err = parseForgotError(error);
+        const isFieldError = err.field === "username" || err.field === "email";   // 4.1 / 4.2
+        dispatch({ type: "FORGOT_INFO_FAILURE", payload: { errors: isFieldError ? { [err.field]: err.message } : {} } });
+        if (!isFieldError) toast.error(err.message);
+        return false;
+    }
+};
+
+export const verifyForgotOtp = (account, otp, toast) => async (dispatch) => {
+    dispatch({ type: "FORGOT_OTP_VERIFY_REQUEST" });
+    try {
+        const { data } = await api.post(`${BASE}/verify-otp`, { ...account, otp });
+        dispatch({ type: "FORGOT_OTP_VERIFY_SUCCESS", payload: { resetToken: data.resetToken } });
+        return { ok: true };
+    } catch (error) {
+        const err = parseForgotError(error);
+        if (err.requireResend) {                                              // 6.1 / 6.3
+            dispatch({ type: "FORGOT_OTP_VERIFY_FAILURE", payload: { message: err.message, blocked: true } });
+        } else if (err.field === "otp") {                                     // 6.2 và sai định dạng
+            dispatch({ type: "FORGOT_OTP_VERIFY_FAILURE", payload: { message: err.message, attemptsLeft: err.attemptsLeft } });
+        } else {
+            dispatch({ type: "FORGOT_OTP_VERIFY_FAILURE", payload: {} });
+            toast.error(err.message);
+        }
+        return { ok: false, code: err.code };
+    }
+};
+
+export const resendForgotOtp = (account, toast) => async (dispatch) => {
+    dispatch({ type: "FORGOT_OTP_RESEND_REQUEST" });
+    try {
+        const { data } = await api.post(`${BASE}/resend`, account);
+        dispatch({ type: "FORGOT_OTP_RESEND_SUCCESS", payload: toOtpMeta(data) });
+        toast.success("Đã gửi mã OTP mới đến email của bạn");
+        return true;
+    } catch (error) {
+        const err = parseForgotError(error);
+        const resendAt = err.code === "RESEND_TOO_SOON" ? Date.now() + err.retryAfterSeconds * 1000 : undefined;
+        dispatch({ type: "FORGOT_OTP_RESEND_FAILURE", payload: { resendAt } });
+        toast.error(err.message);
+        return false;
+    }
+};
+
+export const resetForgotPassword = (payload, toast, navigate) => async (dispatch) => {
+    dispatch({ type: "FORGOT_RESET_REQUEST" });
+    try {
+        await api.post(`${BASE}/reset`, payload);
+        dispatch(clearForgotPassword());
+        toast.success("Đổi mật khẩu thành công, vui lòng đăng nhập lại");
+        navigate("/login", { replace: true });
+    } catch (error) {
+        const err = parseForgotError(error);
+        if (err.code === "RESET_SESSION_EXPIRED") {
+            dispatch({ type: "FORGOT_SESSION_EXPIRED" });
+            toast.error(err.message);
+        } else if (err.field === "newPassword" || err.field === "confirmPassword") {   // 8.2 / 8.3
+            dispatch({ type: "FORGOT_RESET_FAILURE", payload: { errors: { [err.field]: err.message } } });
+        } else {
+            dispatch({ type: "FORGOT_RESET_FAILURE", payload: { errors: {} } });
+            toast.error(err.message);
+        }
+    }
+};
+
+export const changePassword = (form, toast, navigate) => async (dispatch, getState) => {
+    const errors = validateChangePassword(form);
+    if (Object.keys(errors).length) {
+        dispatch({ type: "CHANGE_PASSWORD_SET_ERRORS", payload: errors });
+        return { ok: false };
+    }
+
+    dispatch({ type: "CHANGE_PASSWORD_REQUEST" });
+    try {
+        await api.post("/account/change-password", form, { skipAuthRedirect: true });
+
+        const { user } = getState().auth;
+        dispatch({ type: "CHANGE_PASSWORD_SUCCESS" });
+        toast.success(PASSWORD_MESSAGES.SUCCESS);
+
+        navigate(getHomePath(user) || "/", { replace: true });
+        return { ok: true };
+    } catch (error) {
+        const status = error.response?.status;
+        const data = error.response?.data;
+
+        if (status === 401 && !FIELDS.includes(data?.field)) {
+            dispatch({ type: "LOGOUT_USER", payload: { reason: "expired" } });
+            toast.error("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại", { id: "session-expired" });
+            return { ok: false };
+        }
+
+        const fieldErrors = {};
+        let formError = "";
+        if (FIELDS.includes(data?.field)) {
+            fieldErrors[data.field] = data.message;
+        } else if (data?.code === "CURRENT_PASSWORD_INCORRECT") {
+            fieldErrors.currentPassword = data.message || PASSWORD_MESSAGES.CURRENT_WRONG;
+        } else if (!error.response) {
+            formError = PASSWORD_MESSAGES.NETWORK;
+        } else {
+            formError = data?.message || PASSWORD_MESSAGES.GENERIC;
+        }
+        dispatch({ type: "CHANGE_PASSWORD_FAILURE", payload: { fieldErrors, formError } });
+        return { ok: false };
     }
 };

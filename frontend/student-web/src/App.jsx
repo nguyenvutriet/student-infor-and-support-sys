@@ -14,6 +14,7 @@ import StaffDashboard from "./components/staff/StaffDashboard";
 import DocumentManagement from "./components/staff/DocumentManagement";
 import AppLayout from "./components/commom/AppLayout";
 import StudyManagement from "./components/staff/StudyManagement.jsx";
+import StaffStatistics from "./components/staff/StaffStatistics";
 
 import ForumPage from "./components/commom/forum/ForumPage.jsx";
 import { useSelector } from "react-redux";
@@ -22,6 +23,12 @@ import NotificationPage from "./components/commom/notification/NotificationPage"
 import StudyCorner from "./components/student/study/StudyCorner";
 import DepartmentPage from "./components/student/study/DepartmentPage";
 import ResourceDetailPage from "./components/student/study/ResourceDetailPage";
+import StudentDocuments from "./components/student/documents/StudentDocuments";
+import ForgotPassword from "./components/auth/ForgotPassword.jsx";
+
+
+
+
 
 function AdminDashboard() {
     return (
@@ -87,8 +94,7 @@ function App() {
 
                     <Route element={<PrivateRoute publicPage />}>
                         <Route path="/login" element={<Login />} />
-                        <Route path="/forgot-password" element={<div>Quên mật khẩu</div>} />
-                        <Route path="/reset-password" element={<div>Đặt lại mật khẩu</div>} />
+                        <Route path="/forgot-password" element={<ForgotPassword />} />
                         <Route path="/forum" element={<ForumPage />} />
                     </Route>
 
@@ -101,6 +107,7 @@ function App() {
                             <Route path="/staff/notifications" element={<NotificationPage />} />
                             <Route path="/staff/requests" element={<ChatPage key="requests" initialTab="REQUESTS" />} />
                             <Route path="/staff/messages" element={<ChatPage key="messages" initialTab="MESSAGES" />} />
+                            <Route path="/staff/statistics" element={<StaffStatistics />} />
                         </Route>
                     </Route>
 
@@ -116,7 +123,6 @@ function App() {
 
                     <Route element={<PrivateRoute allowedRoles={[ROLES.STUDENT]} />}>
                         <Route element={<AppLayout />}>
-                        <Route path="/student" element={<div>Giao diện STUDENT Ở ĐÂY NÈ MẤY NÍ ƠI</div>} />
                         <Route path="/student/requests" element={<ChatPage key="requests" />} />
                         <Route path="/student/messages" element={<ChatPage key="messages" />} />
                         <Route path="/student/forum" element={<ForumPage />} />
@@ -125,6 +131,8 @@ function App() {
                         <Route path="/student/study/departments/:departmentId" element={<DepartmentPage />} />
                         <Route path="/student/study/resources/:resourceId" element={<ResourceDetailPage />} />
                         <Route path="/student/schedule" element={<StudyCorner initialTab="schedule" />} />
+                        <Route path="/student/documents" element={<StudentDocuments view="list" />} />
+                        <Route path="/student/documents/:docId" element={<StudentDocuments view="detail" />} />
                         </Route>
                     </Route>
 

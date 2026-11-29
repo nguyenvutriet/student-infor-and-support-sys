@@ -34,6 +34,12 @@ public class JwtUtils {
     @Value("${spring.app.jwtCookieName}")
     private String jwtCookie;
 
+    @Value("${spring.app.cookie-secure:false}")
+    private boolean cookieSecure;
+
+    @Value("${spring.app.cookie-same-site:Lax}")
+    private String cookieSameSite;
+
     public String getJwtFromCookies(HttpServletRequest request){
         Cookie cookie = WebUtils.getCookie(request, jwtCookie);
         if(cookie != null){
@@ -47,9 +53,10 @@ public class JwtUtils {
         String jwt = generateTokenFromUsername(userDetails.getUsername());
         ResponseCookie cookie = ResponseCookie.from(jwtCookie, jwt)
                 .path("/api")
-                .maxAge(24*60*60)
+                .maxAge(jwtExpirationMs / 1000)
                 .httpOnly(true)
-                .secure(false)
+                .secure(cookieSecure)
+                .sameSite(cookieSameSite)
                 .build();
         return cookie;
     }
@@ -59,6 +66,8 @@ public class JwtUtils {
                 .path("/api")
                 .maxAge(0)
                 .httpOnly(true)
+                .secure(cookieSecure)
+                .sameSite(cookieSameSite)
                 .build();
         return cookie;
     }
