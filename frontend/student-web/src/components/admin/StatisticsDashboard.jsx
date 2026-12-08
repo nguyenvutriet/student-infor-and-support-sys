@@ -43,6 +43,18 @@ function ChartCard({ title, children }) {
     );
 }
 
+function getDashboardErrorMessage(err) {
+    if (err.response?.status === 401) {
+        return "Phiên đăng nhập không hợp lệ.";
+    }
+
+    if (err.response?.status === 403) {
+        return "Bạn không có quyền xem thống kê.";
+    }
+
+    return "Không thể tải dữ liệu thống kê.";
+}
+
 function StatisticsDashboard() {
     // =========================
     // STATES
@@ -82,52 +94,79 @@ function StatisticsDashboard() {
         return `${day}/${month}/${year}`;
     };
 
-
     // =========================
     // LOAD DASHBOARD
     // =========================
 
+    const fetchDashboard = useCallback(async (start = "", end = "") => {
+        const params = {};
+
+        if (start && end) {
+            params.from = start;
+            params.to = end;
+        }
+
+        const response = await api.get(
+            "/admin/statistics/dashboard",
+            { params }
+        );
+
+        return response.data;
+    }, []);
+
+    // Tải lại dữ liệu khi người dùng thao tác
     const loadDashboard = useCallback(async (start = "", end = "") => {
+        setLoading(true);
+        setError("");
+
         try {
-            setLoading(true);
-            setError("");
-
-            const params = {};
-
-            if (start && end) {
-                params.from = start;
-                params.to = end;
-            }
-
-            const response = await api.get(
-                "/admin/statistics/dashboard",
-                { params }
-            );
-
-            setDashboard(response.data);
-
+            const data = await fetchDashboard(start, end);
+            setDashboard(data);
         } catch (err) {
             console.error("Lỗi tải dashboard:", err);
-
-            setError(
-                err.response?.status === 401
-                    ? "Phiên đăng nhập không hợp lệ."
-                    : err.response?.status === 403
-                        ? "Bạn không có quyền xem thống kê."
-                        : "Không thể tải dữ liệu thống kê."
-            );
-
+            setError(getDashboardErrorMessage(err));
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [fetchDashboard]);
 
-
-    // Chỉ tải dữ liệu toàn thời gian khi mở trang lần đầu
+    // Tải dữ liệu lần đầu khi mở trang
     useEffect(() => {
-        loadDashboard();
-    }, [loadDashboard]);
+        let active = true;
 
+        fetchDashboard()
+            .then((data) => {
+                if (!active) return;
+
+                setDashboard(data);
+                setError("");
+            })
+            .catch((err) => {
+                if (!active) return;
+
+                console.error("Lỗi tải dashboard:", err);
+                setError(getDashboardErrorMessage(err));
+            })
+            .finally(() => {
+                if (active) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [fetchDashboard]);
+
+    // Làm mới dữ liệu
+    const handleRefresh = () => {
+        loadDashboard(appliedFrom, appliedTo);
+    };
+
+    // Thử tải lại khi xảy ra lỗi
+    const handleRetry = () => {
+        loadDashboard(appliedFrom, appliedTo);
+    };
 
     // =========================
     // APPLY PRESET PERIOD
@@ -137,7 +176,7 @@ function StatisticsDashboard() {
         const today = new Date();
         const end = toISODate(today);
 
-        let start = "";
+        let start;
 
         switch (type) {
             case "7days": {
@@ -279,7 +318,7 @@ function StatisticsDashboard() {
         return (
             <div className="st-error">
                 <p>{error}</p>
-                <button onClick={() => loadDashboard(appliedFrom, appliedTo)}>
+                <button onClick={handleRetry}>
                     Thử lại
                 </button>
             </div>
@@ -394,7 +433,7 @@ function StatisticsDashboard() {
                 <button
                     type="button"
                     className="ute-btn"
-                    onClick={loadDashboard}
+                    onClick={handleRefresh}
                     disabled={loading}
                 >
                     ↻ Làm mới
