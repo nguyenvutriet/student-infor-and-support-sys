@@ -30,6 +30,12 @@ export default function DocumentForm({ mode, id, onDone, onCancel, onBack, onMis
 
   const replaced = derived.some((r) => r.type === 'REPLACED_BY')
 
+  const onMissingRef = useRef(onMissing)
+
+  useEffect(() => {
+    onMissingRef.current = onMissing
+  })
+
   useEffect(() => {
     if (!isEdit) return
     let alive = true
@@ -44,7 +50,7 @@ export default function DocumentForm({ mode, id, onDone, onCancel, onBack, onMis
           })))
           setLoading(false)
         })
-        .catch(() => alive && onMissing())
+        .catch(() => alive && onMissingRef.current())
     return () => { alive = false }
   }, [id, isEdit])
 

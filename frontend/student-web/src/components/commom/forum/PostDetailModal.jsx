@@ -28,8 +28,14 @@ export default function PostDetailModal({ post: initialPost, user, canSave, canR
   const inputRef = useRef(null)
   const bodyRef = useRef(null)
 
+  const initialPostRef = useRef(initialPost)
+
   useEffect(() => {
-    dispatch(openForumDetail(initialPost))
+    initialPostRef.current = initialPost
+  })
+
+  useEffect(() => {
+    dispatch(openForumDetail(initialPostRef.current))
     dispatch(fetchForumPostDetail(postId, toast))
     dispatch(fetchForumComments(postId, toast))
     return () => dispatch(closeForumDetail())
