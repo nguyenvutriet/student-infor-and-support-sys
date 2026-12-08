@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Card from '../../commom/Card'
 import FileList from '../../commom/FileList'
 import ValidityBadge from './ValidityBadge'
@@ -11,14 +11,22 @@ export default function DocumentDetail({ id, onBack, onEdit, onOpen, notify }) {
     const [doc, setDoc] = useState(null)
     const [busy, setBusy] = useState(false)
 
+    const notifyRef = useRef(notify)
+    const onBackRef = useRef(onBack)
+
+    useEffect(() => {
+        notifyRef.current = notify
+        onBackRef.current = onBack
+    })
+
     useEffect(() => {
         let alive = true
         getDocument(id)
             .then((d) => alive && setDoc(d))
             .catch(() => {
                 if (!alive) return
-                notify('Văn bản không tồn tại', 'error')
-                onBack()
+                notifyRef.current('Văn bản không tồn tại', 'error')
+                onBackRef.current()
             })
         return () => { alive = false }
     }, [id])

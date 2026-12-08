@@ -55,7 +55,7 @@ export function SearchField({ placeholder = 'Tìm kiếm', value, onChange }) {
 }
 
 // Bảng đầu xanh: columns = [{ key, title, render?(row) }]
-export function DataTable({ columns, rows, onRowClick }) {
+export function DataTable({ columns, rows }) {
   return (
     <div className="ute-tablewrap">
       <table className="ute-table">
