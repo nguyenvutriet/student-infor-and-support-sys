@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Card, { PageHead, SearchField } from '../commom/Card'
 import { adminAccountApi } from '../../api/adminAccountApi'
 import '../../styles/accounts.css'
@@ -37,6 +37,16 @@ function normalizeAccount(item) {
   }
 }
 
+async function fetchAccounts() {
+  const data = await adminAccountApi.list()
+
+  const rows = Array.isArray(data)
+    ? data
+    : data?.content ?? data?.data ?? []
+
+  return rows.map(normalizeAccount)
+}
+
 export default function AccountManagement() {
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -52,26 +62,43 @@ export default function AccountManagement() {
 
   const pageSize = 8
 
-  async function loadAccounts() {
-    setLoading(true)
-    setError('')
-
+  const loadAccounts = useCallback(async () => {
     try {
-      const data = await adminAccountApi.list()
-      const rows = Array.isArray(data)
-        ? data
-        : data?.content ?? data?.data ?? []
+      const rows = await fetchAccounts()
 
-      setAccounts(rows.map(normalizeAccount))
+      setAccounts(rows)
+      setError('')
     } catch (e) {
       setError(e.message || 'Không thể tải danh sách tài khoản.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    loadAccounts()
+    let active = true
+
+    fetchAccounts()
+      .then((rows) => {
+        if (!active) return
+
+        setAccounts(rows)
+        setError('')
+      })
+      .catch((e) => {
+        if (!active) return
+
+        setError(e.message || 'Không thể tải danh sách tài khoản.')
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
   }, [])
 
   const filtered = useMemo(() => {
@@ -151,6 +178,7 @@ export default function AccountManagement() {
           : 'Đã cập nhật tài khoản thành công.'
       )
 
+      setLoading(true)
       await loadAccounts()
     } catch (e) {
       setError(e.message || 'Không thể lưu tài khoản.')
@@ -175,6 +203,7 @@ export default function AccountManagement() {
         `Đã ${next === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản ${account.userId}.`
       )
 
+      setLoading(true)
       await loadAccounts()
     } catch (e) {
       setError(e.message || 'Không thể cập nhật trạng thái.')
