@@ -86,7 +86,7 @@ jobs:
 
   deploy:
     needs: build-push
-  
+
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
       (needs.build-push.result == 'success' ||
