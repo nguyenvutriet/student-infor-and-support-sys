@@ -1,7 +1,6 @@
 package nvt.vn.student_web_core.repository;
 
 import nvt.vn.student_web_core.model.Notification;
-import nvt.vn.student_web_core.payload.NotificationDTO;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
