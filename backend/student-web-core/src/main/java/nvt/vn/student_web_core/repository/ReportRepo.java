@@ -9,11 +9,10 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface ReportRepo extends JpaRepository<Report, Integer> {
-   // Lấy tất cả báo cáo bài viết và bình luận
+
     @Query("""
         SELECT DISTINCT r FROM Report r
         LEFT JOIN FETCH r.forumPost p
@@ -29,7 +28,6 @@ public interface ReportRepo extends JpaRepository<Report, Integer> {
     """)
         List<Report> findAllReports();
 
-    // Thống kê
     @Query("""
         SELECT COUNT(r) FROM Report r
         WHERE r.comment IS NOT NULL

@@ -1,7 +1,6 @@
 package nvt.vn.student_web_core.service;
 
 import lombok.RequiredArgsConstructor;
-import nvt.vn.student_web_core.handler.GlobalExceptionHandler;
 import nvt.vn.student_web_core.handler.ResourceNotFoundException;
 import nvt.vn.student_web_core.model.Department;
 import nvt.vn.student_web_core.model.StudyResource;
@@ -10,9 +9,6 @@ import nvt.vn.student_web_core.payload.student.DepartmentSummaryResponse;
 import nvt.vn.student_web_core.payload.student.StudyFileResponse;
 import nvt.vn.student_web_core.payload.student.StudyResourceSummaryResponse;
 import nvt.vn.student_web_core.repository.DepartmentRepo;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
