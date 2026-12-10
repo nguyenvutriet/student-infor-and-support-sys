@@ -45,6 +45,13 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Cache du lieu NVD (rut ngan tu ~6 phut)
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: odc-data-${{ github.run_id }}
+          restore-keys: odc-data-
+
       - name: Dependency-Check
         working-directory: backend/student-web-core
         env:
@@ -52,7 +59,8 @@ jobs:
         run: |
           chmod +x mvnw
           ./mvnw -B org.owasp:dependency-check-maven:12.1.0:check \
-            -DfailBuildOnCVSS=9 -DnvdApiKey="$NVD_API_KEY" -DossindexAnalyzerEnabled=false
+            -DfailBuildOnCVSS=7 -DnvdApiKey="$NVD_API_KEY" -DossindexAnalyzerEnabled=false \
+            -DsuppressionFile=dependency-check-suppressions.xml -DsuppressionFiles=dependency-check-suppressions.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
