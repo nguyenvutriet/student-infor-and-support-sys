@@ -13,10 +13,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -337,4 +340,98 @@ class DocumentServiceTest {
         assertEquals(ValidityStatus.EXPIRED, doc1.getValidity());
         assertEquals("EXPIRED", resp.validity());
     }
+
+    @Test
+    void testDepartments_whenNotLoggedIn_throwsLoginRequiredWithoutReadingDepartments() {
+        when(authUtil.loggedInUser()).thenReturn(null);
+
+        SecurityException ex = assertThrows(SecurityException.class,
+                () -> documentService.departments());
+
+        assertEquals("Vui lòng đăng nhập để thực hiện chức năng này", ex.getMessage());
+        verify(departmentRepo, never()).findAll();
+    }
+
+    @Test
+    void testDepartments_whenLoggedInStudent_mapsNamesAndReplacesNullNameWithEmpty() {
+        when(authUtil.loggedInUser()).thenReturn(new Student());
+        Department unnamed = new Department();
+        unnamed.setDepartmentId("KHAC");
+        unnamed.setName(null);
+        when(departmentRepo.findAll()).thenReturn(List.of(deptIT, unnamed));
+
+        List<java.util.Map<String, String>> result = documentService.departments();
+
+        assertEquals(2, result.size());
+        assertEquals("CNTT", result.get(0).get("departmentId"));
+        assertEquals("", result.get(1).get("name"));
+    }
+
+    @Test
+    void testStudentList_whenTitleBlank_usesListByDepartmentAndStatus() {
+        when(authUtil.loggedInUser()).thenReturn(new Student());
+        when(documentRepo.findAllByDepartmentAndStatus("CNTT", ViewStatus.VISIBLE)).thenReturn(List.of());
+
+        List<DocumentResponse> result = documentService.studentList("CNTT", "   ");
+
+        assertTrue(result.isEmpty());
+        verify(documentRepo).findAllByDepartmentAndStatus("CNTT", ViewStatus.VISIBLE);
+        verify(documentRepo, never()).searchByDepartmentAndStatus(anyString(), any(), anyString());
+    }
+
+    @Test
+    void testStudentList_whenTitleProvided_trimsTitleBeforeSearching() {
+        when(authUtil.loggedInUser()).thenReturn(new Student());
+        when(documentRepo.searchByDepartmentAndStatus("CNTT", ViewStatus.VISIBLE, "quyết định"))
+                .thenReturn(List.of());
+
+        List<DocumentResponse> result = documentService.studentList("CNTT", "  quyết định  ");
+
+        assertTrue(result.isEmpty());
+        verify(documentRepo).searchByDepartmentAndStatus("CNTT", ViewStatus.VISIBLE, "quyết định");
+        verify(documentRepo, never()).findAllByDepartmentAndStatus(anyString(), any());
+    }
+
+    @Test
+    void testStudentDetail_whenDocumentHidden_throwsDocumentNotFoundWithoutReturningData() {
+        when(authUtil.loggedInUser()).thenReturn(new Student());
+        Document hidden = new Document();
+        hidden.setDocId(1);
+        hidden.setStatus(ViewStatus.HIDDEN);
+        when(documentRepo.findById(1)).thenReturn(Optional.of(hidden));
+
+        NoSuchElementException ex = assertThrows(NoSuchElementException.class,
+                () -> documentService.studentDetail(1));
+
+        assertEquals("Văn bản không tồn tại", ex.getMessage());
+        verify(relationRepo, never()).findIncoming(anyCollection());
+    }
+
+    @Test
+    void testStaffList_whenStaffHasNoDepartment_throwsStateExceptionWithoutRepositoryCall() {
+        Staff unassigned = new Staff();
+        unassigned.setUserId("staff2");
+        unassigned.setDepartment(null);
+        when(authUtil.loggedInUser()).thenReturn(unassigned);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> documentService.staffList(null));
+
+        assertEquals("Nhân viên chưa được gán đơn vị phụ trách", ex.getMessage());
+        verify(documentRepo, never()).findAllByDepartment(anyString());
+    }
+
+    @Test
+    void testCreateDocument_whenRequiredFieldIsBlank_throwsValidationExceptionWithoutWrites() {
+        DocumentRequest req = new DocumentRequest("", "Tiêu đề", "Nội dung", null, null, List.of());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> documentService.create(req, null));
+
+        assertEquals("Vui lòng điền đầy đủ thông tin bắt buộc", ex.getMessage());
+        verify(documentRepo, never()).existsByDocNumberIgnoreCase(anyString());
+        verify(documentRepo, never()).save(any(Document.class));
+        verify(notificationService, never()).send(anyString(), any(), anyString());
+    }
+
 }
