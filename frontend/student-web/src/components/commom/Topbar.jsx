@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import Logo from './Logo'
 import { MODULE_LABELS } from '../../config/menus'
-import { useDispatch } from 'react-redux'
+import { useDispatch } from 'react-redux'   
+import { useNavigate } from 'react-router-dom'      
 import { logoutUser, openChangePassword } from '../../store/action/action'
 import ChangePasswordModal from './ChangePasswordModal'
+import ConfirmDialog from './forum/ConfirmDialog'       
+import '../../styles/forum.css'                          
 
 function initials(name = '') {
   return name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase() || 'U'
@@ -24,6 +27,8 @@ export default function Topbar({
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const dispatch = useDispatch();
+  const navigate = useNavigate()    
+  const [confirmLogout, setConfirmLogout] = useState(false)                    
 
   useEffect(() => {
     const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false)
@@ -35,8 +40,15 @@ export default function Topbar({
 
   const handleLogout = () => {
     setOpen(false)
-    dispatch(logoutUser())
+    setConfirmLogout(true)            
   }
+
+  const handleConfirmLogout = () => {  
+  setConfirmLogout(false)           
+  dispatch(logoutUser(navigate))     
+}   
+
+const handleCancelLogout = () => setConfirmLogout(false) 
 
   return (
     <>
@@ -118,6 +130,16 @@ export default function Topbar({
       </div>
     </header>
     <ChangePasswordModal />
+    {confirmLogout && (                                         
+      <ConfirmDialog                                            
+        title="Đăng xuất"                                      
+        message="Bạn có chắc chắn muốn đăng xuất khỏi hệ thống không?" 
+        confirmText="Xác nhận"                                  
+        cancelText="Hủy"                                       
+        onConfirm={handleConfirmLogout}                         
+        onCancel={handleCancelLogout}                          
+      />                                                        
+    )}                                                          
     </>
   )
 }
