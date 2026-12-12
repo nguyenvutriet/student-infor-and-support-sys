@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.mock.web.MockMultipartFile;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -602,5 +603,266 @@ class ChatServiceTest {
         assertEquals("Mỗi tin nhắn chỉ đính kèm tối đa 5 tệp", ex.getMessage());
         verify(messageRepo, never()).save(any(Message.class));
         verify(cloudinaryService, never()).uploadChat(any());
+    }
+
+    @Test
+    void testSend_whenRequestDoesNotExist_throwsNotFound() {
+        when(requestRepo.findByIdForUpdate(99)).thenReturn(Optional.empty());
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.send(99, "Xin chào", null));
+
+        assertEquals("Yêu cầu không còn tồn tại", ex.getMessage());
+        assertEquals(404, ex.getStatus().value());
+    }
+
+    @Test
+    void testSend_whenOwnerCanSendInClosedConversation_throwsConflict() {
+        Department department = new Department(); department.setDepartmentId("CNTT");
+        Conversation conversation = new Conversation(); conversation.setConId(5); conversation.setClosed(true);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
+        request.setStudent(student); request.setToDepartment(department); request.setConversation(conversation);
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.send(10, "Xin chào", null));
+
+        assertEquals("Yêu cầu không còn trong trạng thái trao đổi", ex.getMessage());
+        assertEquals(409, ex.getStatus().value());
+    }
+
+    @Test
+    void testSend_whenInvitedPending_attemptBeforeAccept_throwsConflict() {
+        Department dept = new Department(); dept.setDepartmentId("CNTT");
+        Department invitedDept = new Department(); invitedDept.setDepartmentId("KTX");
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
+        request.setStudent(student); request.setToDepartment(dept); request.setConversation(conversation);
+        Staff staff = new Staff(); staff.setUserId("staff1"); staff.setFullName("Nhân viên"); staff.setDepartment(invitedDept);
+        when(authUtil.loggedInUser()).thenReturn(staff);
+        when(staffRepo.findById("staff1")).thenReturn(Optional.of(staff));
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+        when(invitationRepo.findByRequest_RequestIdAndDepartment_DepartmentId(10, "KTX"))
+                .thenReturn(Optional.of(new SupportInvitation()));
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.send(10, "Xin chào", null));
+
+        assertEquals("Đơn vị bạn cần tiếp nhận lời mời hỗ trợ trước khi nhắn tin", ex.getMessage());
+        assertEquals(409, ex.getStatus().value());
+    }
+
+    @Test
+    void testSend_whenFileUnsupported_throwsBadRequestWithoutSave() {
+        Department department = new Department(); department.setDepartmentId("CNTT");
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
+        request.setStudent(student); request.setToDepartment(department); request.setConversation(conversation);
+        MockMultipartFile file = new MockMultipartFile("file", "malware.exe", "application/octet-stream", new byte[]{1});
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+        lenient().when(cloudinaryService.extension("malware.exe")).thenReturn("exe");
+        List<MultipartFile> files = List.of(file);
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.send(10, null, files));
+
+        assertEquals("Định dạng tệp không được hỗ trợ", ex.getMessage());
+        verify(messageRepo, never()).save(any(Message.class));
+    }
+
+    @Test
+    void testSend_whenFileTooLarge_throwsBadRequestWithoutSave() {
+        Department department = new Department(); department.setDepartmentId("CNTT");
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
+        request.setStudent(student); request.setToDepartment(department); request.setConversation(conversation);
+        MockMultipartFile file = mock(MockMultipartFile.class);
+        when(file.isEmpty()).thenReturn(false); when(file.getOriginalFilename()).thenReturn("large.pdf");
+        when(file.getSize()).thenReturn(10L * 1024 * 1024 + 1);
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+        when(cloudinaryService.extension("large.pdf")).thenReturn("pdf");
+        List<MultipartFile> files = List.of(file);
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.send(10, null, files));
+
+        assertEquals("Tệp vượt quá dung lượng cho phép", ex.getMessage());
+        verify(messageRepo, never()).save(any(Message.class));
+    }
+
+    @Test
+    void testDelete_whenRequestDeletedOrMissing_throwsNotFound() {
+        when(requestRepo.findByIdForUpdate(99)).thenReturn(Optional.empty());
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.delete(99));
+
+        assertEquals("Yêu cầu không còn tồn tại", ex.getMessage());
+        assertEquals(404, ex.getStatus().value());
+    }
+
+    @Test
+    void testDelete_whenUserIsNotOwner_throwsForbidden() {
+        Department department = new Department(); department.setDepartmentId("CNTT");
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Staff staff = new Staff(); staff.setUserId("staff1"); staff.setFullName("Nhân viên"); staff.setDepartment(department);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.PENDING);
+        request.setStudent(student); request.setToDepartment(department); request.setConversation(conversation);
+        when(authUtil.loggedInUser()).thenReturn(staff);
+        when(staffRepo.findById("staff1")).thenReturn(Optional.of(staff));
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.delete(10));
+
+        assertEquals("Chỉ người tạo mới được xóa yêu cầu", ex.getMessage());
+        assertEquals(403, ex.getStatus().value());
+    }
+
+    @Test
+    void testReject_whenReasonIsBlank_throwsBadRequestBeforeLoad() {
+        Department department = new Department(); department.setDepartmentId("CNTT"); department.setName("CNTT");
+        Staff staff = new Staff(); staff.setUserId("staff1"); staff.setFullName("Nhân viên"); staff.setDepartment(department);
+        when(authUtil.loggedInUser()).thenReturn(staff);
+        when(staffRepo.findById("staff1")).thenReturn(Optional.of(staff));
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.reject(10, "   "));
+
+        assertEquals("Vui lòng nhập lý do từ chối", ex.getMessage());
+        assertEquals(400, ex.getStatus().value());
+        verify(requestRepo, never()).findByIdForUpdate(anyInt());
+    }
+
+    @Test
+    void testReject_whenStatusNotPending_throwsConflict() {
+        Department dept = new Department(); dept.setDepartmentId("CNTT"); dept.setName("Công nghệ thông tin");
+        Staff staff = new Staff(); staff.setUserId("staff1"); staff.setFullName("Nhân viên"); staff.setDepartment(dept);
+        when(authUtil.loggedInUser()).thenReturn(staff); when(staffRepo.findById("staff1")).thenReturn(Optional.of(staff));
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
+        request.setSubject("Hỗ trợ"); request.setStudent(student); request.setToDepartment(dept); request.setConversation(conversation);
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.reject(10, "Không phù hợp"));
+
+        assertEquals("Yêu cầu không còn ở trạng thái chờ tiếp nhận", ex.getMessage());
+        assertEquals(409, ex.getStatus().value());
+    }
+
+    @Test
+    void testReject_whenStudentCallsStaffAction_throwsForbidden() {
+        Department dept = new Department(); dept.setDepartmentId("CNTT");
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.PENDING);
+        request.setStudent(student); request.setToDepartment(dept); request.setConversation(conversation);
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.reject(10, "Lý do"));
+
+        assertEquals("Chức năng này chỉ dành cho nhân viên", ex.getMessage());
+        assertEquals(403, ex.getStatus().value());
+    }
+
+    @Test
+    void testReject_invitedDepartment_removesInvitationAndPublishesEvent() {
+        Department main = new Department(); main.setDepartmentId("CNTT"); main.setName("CNTT");
+        Department invited = new Department(); invited.setDepartmentId("KTX"); invited.setName("Ký túc xá");
+        Staff staff = new Staff(); staff.setUserId("staff1"); staff.setFullName("Nhân viên KTX"); staff.setDepartment(invited);
+        when(authUtil.loggedInUser()).thenReturn(staff); when(staffRepo.findById("staff1")).thenReturn(Optional.of(staff));
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
+        request.setSubject("Hỗ trợ"); request.setStudent(student); request.setToDepartment(main); request.setConversation(conversation);
+        SupportInvitation invitation = new SupportInvitation(); invitation.setRequest(request); invitation.setDepartment(invited);
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+        when(invitationRepo.findByRequest_RequestIdAndDepartment_DepartmentId(10, "KTX")).thenReturn(Optional.of(invitation));
+        when(invitationRepo.findByRequest_RequestId(10)).thenReturn(List.of());
+
+        RequestDetail result = service.reject(10, "Không thể hỗ trợ");
+
+        assertNull(result);
+        verify(invitationRepo).delete(invitation);
+        verify(historyRepo).save(argThat(h -> "Từ chối lời mời hỗ trợ".equals(h.getAction())));
+        verify(publisher).publish(anyCollection(), argThat(e -> "REQUEST_CHANGED".equals(e.type())));
+    }
+
+    @Test
+    void testAccept_whenStudentCallsStaffAction_throwsForbidden() {
+        ChatException ex = assertThrows(ChatException.class, () -> service.accept(10));
+
+        assertEquals("Chức năng này chỉ dành cho nhân viên", ex.getMessage());
+        assertEquals(403, ex.getStatus().value());
+    }
+
+    @Test
+    void testAccept_whenPendingRequestIsNotOwnDepartment_throwsForbidden() {
+        Department other = new Department(); other.setDepartmentId("KTX"); other.setName("Ký túc xá");
+        Department main = new Department(); main.setDepartmentId("CNTT"); main.setName("CNTT");
+        Staff staff = new Staff(); staff.setUserId("staff1"); staff.setFullName("Nhân viên"); staff.setDepartment(other);
+        when(authUtil.loggedInUser()).thenReturn(staff); when(staffRepo.findById("staff1")).thenReturn(Optional.of(staff));
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.PENDING);
+        request.setSubject("Hỗ trợ"); request.setStudent(student); request.setToDepartment(main); request.setConversation(conversation);
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+
+        ChatException ex = assertThrows(ChatException.class, () -> service.accept(10));
+
+        assertEquals("Bạn không có quyền truy cập yêu cầu này", ex.getMessage());
+        assertEquals(403, ex.getStatus().value());
+    }
+
+    @Test
+    void testAccept_invitedPending_acceptsInvitationAndJoinsConversation() {
+        Department main = new Department(); main.setDepartmentId("CNTT"); main.setName("CNTT");
+        Department invited = new Department(); invited.setDepartmentId("KTX"); invited.setName("Ký túc xá");
+        Staff staff = new Staff(); staff.setUserId("staff1"); staff.setFullName("Nhân viên KTX"); staff.setDepartment(invited);
+        when(authUtil.loggedInUser()).thenReturn(staff); when(staffRepo.findById("staff1")).thenReturn(Optional.of(staff));
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
+        request.setSubject("Hỗ trợ"); request.setStudent(student); request.setToDepartment(main); request.setConversation(conversation);
+        request.setCreatedAt(LocalDateTime.now());
+        SupportInvitation invitation = new SupportInvitation(); invitation.setRequest(request); invitation.setDepartment(invited);
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+        when(invitationRepo.findByRequest_RequestIdAndDepartment_DepartmentId(10, "KTX")).thenReturn(Optional.of(invitation));
+        when(invitationRepo.findByRequest_RequestId(10)).thenReturn(List.of(invitation));
+        when(historyRepo.findByRequest_RequestIdOrderByCreateAtDescHistoryIdDesc(10)).thenReturn(List.of());
+
+        RequestDetail result = service.accept(10);
+
+        assertTrue(invitation.isAccepted());
+        assertEquals("INVITED", result.access());
+        verify(historyRepo).save(argThat(h -> "Tiếp nhận lời mời hỗ trợ".equals(h.getAction())));
+    }
+
+    @Test
+    void testRecall_safeDeleteExceptionIsIgnoredAndMessageStillRecalled() {
+        Department dept = new Department(); dept.setDepartmentId("CNTT");
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
+        request.setStudent(student); request.setToDepartment(dept); request.setConversation(conversation);
+        Message message = new Message(); message.setMessId(20); message.setConversation(conversation); message.setSender(student);
+        message.setType(MessageType.USER); message.setSendAt(null);
+        FileAttachment attachment = new FileAttachment(); attachment.setFileId("bad-file"); attachment.setFileType("application/pdf");
+        message.getAttachments().add(attachment);
+        when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
+        when(messageRepo.findById(20)).thenReturn(Optional.of(message));
+        doThrow(new RuntimeException("Cloud unavailable")).when(cloudinaryService).delete("bad-file", "raw");
+
+        service.recall(10, 20);
+
+        assertTrue(message.isRecalled());
+        verify(fileRepo).deleteAll(anyCollection());
+        verify(cloudinaryService).delete("bad-file", "raw");
+    }
+
+    @Test
+    void testDetail_lastActivityUsesLaterMessageOrHistoryTime() {
+        Department dept = new Department(); dept.setDepartmentId("CNTT"); dept.setName("CNTT");
+        Conversation conversation = new Conversation(); conversation.setConId(5);
+        Request request = new Request(); request.setRequestId(10); request.setSubject("Hỗ trợ"); request.setDescription("Nội dung");
+        request.setStatus(RequestStatus.PENDING); request.setStudent(student); request.setToDepartment(dept); request.setConversation(conversation);
+        request.setCreatedAt(LocalDateTime.now().minusDays(2));
+        LocalDateTime messageTime = LocalDateTime.now().minusHours(2);
+        LocalDateTime historyTime = LocalDateTime.now().minusHours(1);
+        when(requestRepo.findById(10)).thenReturn(Optional.of(request));
+        when(invitationRepo.findByRequest_RequestId(10)).thenReturn(List.of());
+        when(historyRepo.findByRequest_RequestIdOrderByCreateAtDescHistoryIdDesc(10)).thenReturn(List.of());
+        when(messageRepo.lastMessageTimes(List.of(5))).thenReturn(List.<Object[]>of(new Object[]{5, messageTime}));
+        when(historyRepo.lastHistoryTimes(List.of(10))).thenReturn(List.<Object[]>of(new Object[]{10, historyTime}));
+
+        RequestDetail result = service.detail(10);
+
+        assertEquals(historyTime, result.updatedAt());
     }
 }
