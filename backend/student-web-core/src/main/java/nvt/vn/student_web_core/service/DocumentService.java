@@ -63,7 +63,6 @@ public class DocumentService {
         Staff staff = currentStaff();
         validate(req, null);
         Document d = new Document();
-//        d.setDocNumber(req.docNumber().trim());
         d.setDocNumber(req.docNumber() == null || req.docNumber().isBlank()
                 ? null
                 : req.docNumber().trim());
