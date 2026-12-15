@@ -422,7 +422,7 @@ class DocumentServiceTest {
 
     @Test
     void testCreateDocument_whenRequiredFieldIsBlank_throwsValidationExceptionWithoutWrites() {
-        DocumentRequest req = new DocumentRequest("", "Tiêu đề", "Nội dung", null, null, List.of());
+        DocumentRequest req = new DocumentRequest("Số hiệu", "", "Nội dung", null, null, List.of());
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> documentService.create(req, null));
