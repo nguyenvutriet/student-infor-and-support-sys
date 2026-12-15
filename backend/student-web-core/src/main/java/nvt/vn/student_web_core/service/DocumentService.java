@@ -63,7 +63,10 @@ public class DocumentService {
         Staff staff = currentStaff();
         validate(req, null);
         Document d = new Document();
-        d.setDocNumber(req.docNumber().trim());
+//        d.setDocNumber(req.docNumber().trim());
+        d.setDocNumber(req.docNumber() == null || req.docNumber().isBlank()
+                ? null
+                : req.docNumber().trim());
         d.setTitle(req.title().trim());
         d.setContent(req.content().trim());
         d.setValidity(parseValidity(req.validity()));
@@ -105,7 +108,9 @@ public class DocumentService {
         }
         List<String> uploaded = new ArrayList<>();
         try {
-            d.setDocNumber(req.docNumber().trim());
+            d.setDocNumber(req.docNumber() == null || req.docNumber().isBlank()
+                    ? null
+                    : req.docNumber().trim());
             d.setTitle(req.title().trim());
             d.setContent(req.content().trim());
 
@@ -169,12 +174,18 @@ public class DocumentService {
     }
 
     private void validate(DocumentRequest r, Integer id) {
-        if (r == null || blank(r.docNumber()) || blank(r.title()) || blank(r.content()))
+        if (r == null ||  blank(r.title()) || blank(r.content()))
             throw new IllegalArgumentException("Vui lòng điền đầy đủ thông tin bắt buộc");
-        boolean duplicate = id == null ?
-                documentRepo.existsByDocNumberIgnoreCase(r.docNumber().trim())
-                : documentRepo.existsByDocNumberIgnoreCaseAndDocIdNot(r.docNumber().trim(), id);
-        if (duplicate) throw new IllegalArgumentException("Số hiệu văn bản đã tồn tại");
+        if (!blank(r.docNumber())) {
+            String docNumber = r.docNumber().trim();
+            boolean duplicate = id == null
+                    ? documentRepo.existsByDocNumberIgnoreCase(docNumber)
+                    : documentRepo.existsByDocNumberIgnoreCaseAndDocIdNot(docNumber, id);
+
+            if (duplicate) {
+                throw new IllegalArgumentException("Số hiệu văn bản đã tồn tại");
+            }
+        }
     }
 
     private boolean blank(String s) { return s == null || s.isBlank(); }
