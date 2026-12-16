@@ -2,6 +2,9 @@ package nvt.vn.student_web_core.repository;
 
 import nvt.vn.student_web_core.model.Document;
 import nvt.vn.student_web_core.model.ViewStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import nvt.vn.student_web_core.model.ValidityStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -52,6 +55,61 @@ public interface DocumentRepo extends JpaRepository<Document, Integer> {
             @Param("departmentId") String departmentId,
             @Param("title") String title
     );
+    Page<Document> findAllByStatus(ViewStatus status, Pageable pageable);
+
+    Page<Document> findAllByDepartmentDepartmentIdAndStatus(String departmentId, ViewStatus status, Pageable pageable);
+
+    @Query("""
+        SELECT d FROM Document d
+        WHERE d.status = :status
+          AND (LOWER(d.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(d.docNumber) LIKE LOWER(CONCAT('%', :keyword, '%')))
+    """)
+    Page<Document> searchVisible(@Param("status") ViewStatus status,
+                                 @Param("keyword") String keyword,
+                                 Pageable pageable);
+
+    @Query("""
+        SELECT d FROM Document d
+        WHERE d.department.departmentId = :departmentId
+          AND d.status = :status
+          AND (LOWER(d.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(d.docNumber) LIKE LOWER(CONCAT('%', :keyword, '%')))
+    """)
+    Page<Document> searchVisibleByDepartment(@Param("departmentId") String departmentId,
+                                             @Param("status") ViewStatus status,
+                                             @Param("keyword") String keyword,
+                                             Pageable pageable);
+
+    Page<Document> findAllByStatusAndValidity(ViewStatus status, ValidityStatus validity, Pageable pageable);
+
+    Page<Document> findAllByDepartmentDepartmentIdAndStatusAndValidity(String departmentId, ViewStatus status,
+                                                                        ValidityStatus validity, Pageable pageable);
+
+    @Query("""
+        SELECT d FROM Document d
+        WHERE d.status = :status AND d.validity = :validity
+          AND (LOWER(d.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(d.docNumber) LIKE LOWER(CONCAT('%', :keyword, '%')))
+    """)
+    Page<Document> searchVisibleByValidity(@Param("status") ViewStatus status,
+                                           @Param("validity") ValidityStatus validity,
+                                           @Param("keyword") String keyword,
+                                           Pageable pageable);
+
+    @Query("""
+        SELECT d FROM Document d
+        WHERE d.department.departmentId = :departmentId
+          AND d.status = :status AND d.validity = :validity
+          AND (LOWER(d.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(d.docNumber) LIKE LOWER(CONCAT('%', :keyword, '%')))
+    """)
+    Page<Document> searchVisibleByDepartmentAndValidity(@Param("departmentId") String departmentId,
+                                                        @Param("status") ViewStatus status,
+                                                        @Param("validity") ValidityStatus validity,
+                                                        @Param("keyword") String keyword,
+                                                        Pageable pageable);
+
     boolean existsByDocNumberIgnoreCase(String docNumber);
     boolean existsByDocNumberIgnoreCaseAndDocIdNot(String docNumber, Integer docId);
 
