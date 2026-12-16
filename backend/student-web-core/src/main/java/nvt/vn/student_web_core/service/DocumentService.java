@@ -3,9 +3,13 @@ package nvt.vn.student_web_core.service;
 import lombok.RequiredArgsConstructor;
 import nvt.vn.student_web_core.payload.DocumentRequest;
 import nvt.vn.student_web_core.payload.DocumentResponse;
+import nvt.vn.student_web_core.payload.DocumentPageResponse;
 import nvt.vn.student_web_core.model.*;
 import nvt.vn.student_web_core.repository.*;
 import nvt.vn.student_web_core.util.AuthUtil;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -37,6 +41,55 @@ public class DocumentService {
                 ? documentRepo.findAllByDepartmentAndStatus(departmentId, ViewStatus.VISIBLE)
                 : documentRepo.searchByDepartmentAndStatus(departmentId, ViewStatus.VISIBLE, title.trim());
         return toResponses(docs);
+    }
+
+    public DocumentPageResponse studentPage(String departmentId, String keyword, String validity,
+                                             Integer pageNumber, Integer pageSize) {
+        requireStudent();
+        int page = pageNumber == null ? 0 : Math.max(0, pageNumber);
+        int size = pageSize == null ? 8 : Math.max(1, Math.min(pageSize, 50));
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createAt"));
+        boolean hasDepartment = departmentId != null && !departmentId.isBlank();
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        ValidityStatus validityStatus = null;
+        if (validity != null && !validity.isBlank() && !"ALL".equalsIgnoreCase(validity)) {
+            try {
+                validityStatus = ValidityStatus.valueOf(validity.trim().toUpperCase());
+            } catch (IllegalArgumentException ignored) {
+                validityStatus = null;
+            }
+        }
+
+        Page<Document> result;
+        if (hasKeyword && validityStatus != null) {
+            result = hasDepartment
+                    ? documentRepo.searchVisibleByDepartmentAndValidity(departmentId, ViewStatus.VISIBLE,
+                    validityStatus, keyword.trim(), pageable)
+                    : documentRepo.searchVisibleByValidity(ViewStatus.VISIBLE, validityStatus,
+                    keyword.trim(), pageable);
+        } else if (hasKeyword) {
+            result = hasDepartment
+                    ? documentRepo.searchVisibleByDepartment(departmentId, ViewStatus.VISIBLE, keyword.trim(), pageable)
+                    : documentRepo.searchVisible(ViewStatus.VISIBLE, keyword.trim(), pageable);
+        } else if (validityStatus != null) {
+            result = hasDepartment
+                    ? documentRepo.findAllByDepartmentDepartmentIdAndStatusAndValidity(departmentId,
+                    ViewStatus.VISIBLE, validityStatus, pageable)
+                    : documentRepo.findAllByStatusAndValidity(ViewStatus.VISIBLE, validityStatus, pageable);
+        } else {
+            result = hasDepartment
+                    ? documentRepo.findAllByDepartmentDepartmentIdAndStatus(departmentId, ViewStatus.VISIBLE, pageable)
+                    : documentRepo.findAllByStatus(ViewStatus.VISIBLE, pageable);
+        }
+
+        DocumentPageResponse response = new DocumentPageResponse();
+        response.setContent(toResponses(result.getContent()));
+        response.setPageNumber(result.getNumber());
+        response.setPageSize(result.getSize());
+        response.setTotalElements(result.getTotalElements());
+        response.setTotalPages(result.getTotalPages());
+        response.setLastPage(result.isLast());
+        return response;
     }
 
     public DocumentResponse studentDetail(Integer id) {

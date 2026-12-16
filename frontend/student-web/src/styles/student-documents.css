@@ -1,16 +1,71 @@
-/* ===== Sinh viên xem văn bản ===== */
-.sdoc-pager {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px; margin-top: 16px;
-    color: var(--text-2);
-    font-size: 14px;
-    flex-wrap: wrap;
-}
+/* ===== Kho văn bản dành cho sinh viên ===== */
+.sdoc-card { padding: 0; overflow: hidden; }
+.sdoc-card > .ute-card__head { display: none; }
 
-.sdoc-pager .ute-btn:disabled {
-    opacity: .5; 
-    cursor: not-allowed;
+.sdoc-toolbar {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) 190px 180px auto;
+    gap: 10px;
+    padding: 16px 14px 12px;
+}
+.sdoc-search { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-2); }
+.sdoc-search:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.sdoc-search input { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; font: inherit; color: var(--text); background: transparent; }
+.sdoc-search button { width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #edf1f5; color: var(--text-2); cursor: pointer; }
+.sdoc-select { height: 40px; }
+.sdoc-reset { height: 40px; }
+
+.sdoc-results-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 14px 10px; color: var(--text-2); font-size: 13px; }
+.sdoc-results-head strong { color: var(--primary-dark); }
+.sdoc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 14px 14px; }
+.sdoc-item { display: flex; flex-direction: column; min-height: 190px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.sdoc-item:hover { transform: translateY(-2px); border-color: #bccae0; box-shadow: 0 8px 22px rgba(30,58,95,.09); }
+.sdoc-item__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sdoc-item__number { display: inline-flex; align-items: center; gap: 6px; color: var(--primary-dark); font-size: 12.5px; font-weight: 700; }
+.sdoc-item__title { flex: 1; margin: 12px 0 10px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15.5px; font-weight: 700; line-height: 1.45; text-align: left; cursor: pointer; }
+.sdoc-item__title:hover { color: var(--primary); }
+.sdoc-item__meta { display: flex; flex-wrap: wrap; gap: 7px 14px; padding-top: 10px; border-top: 1px solid #eef1f4; color: var(--text-2); font-size: 12.5px; }
+.sdoc-item__meta span { display: inline-flex; align-items: center; gap: 5px; }
+.sdoc-item__open { display: inline-flex; align-items: center; align-self: flex-end; gap: 5px; margin-top: 12px; padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.sdoc-item__open:hover { gap: 8px; }
+
+.sdoc-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 14px 16px; color: var(--text-2); font-size: 14px; flex-wrap: wrap; }
+.sdoc-pager .ute-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Chi tiết */
+.sdoc-detail-card { padding: 18px; }
+.doc-top-nav { margin-bottom: 14px; }
+.sdoc-detail-head { display: grid; grid-template-columns: 48px minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 16px; border-radius: 12px; background: linear-gradient(135deg, #f8fbff 0%, #edf4fb 100%); border: 1px solid #dfe7f1; }
+.sdoc-detail-head__icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: var(--primary); color: #fff; box-shadow: 0 6px 14px rgba(31,78,121,.16); }
+.sdoc-detail-label { display: block; margin-bottom: 3px; color: var(--text-2); font-size: 12.5px; font-weight: 700; }
+.sdoc-detail-head h2 { margin: 0; color: var(--primary-dark); font-size: 20px; line-height: 1.35; }
+.sdoc-detail-meta { margin-top: 14px; background: #fff; }
+.sdoc-detail-meta div { padding: 10px; border: 1px solid #edf0f3; border-radius: 8px; }
+.sdoc-content-section, .sdoc-attachments-section, .sdoc-relations-section { padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.sdoc-content-section h3, .sdoc-attachments-section h3, .sdoc-relations-section h3 { display: flex; align-items: center; margin-bottom: 12px; font-size: 15px; }
+.sdoc-content-section h3::before, .sdoc-attachments-section h3::before, .sdoc-relations-section h3::before { content: ''; width: 4px; height: 16px; margin-right: 8px; border-radius: 4px; background: var(--primary); }
+.sdoc-content-section .doc-content { margin: 0; padding: 12px; border-radius: 8px; background: #f7f9fc; }
+
+@media (max-width: 900px) {
+    .sdoc-toolbar { grid-template-columns: minmax(180px,1fr) 170px 170px auto; }
+    .sdoc-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+    .sdoc-toolbar { grid-template-columns: 1fr 1fr; }
+    .sdoc-search { grid-column: 1 / -1; }
+    .sdoc-reset { width: 100%; }
+    .sdoc-detail-head { grid-template-columns: 42px minmax(0,1fr); }
+    .sdoc-detail-head__icon { width: 42px; height: 42px; }
+    .sdoc-detail-head > .doc-badge { grid-column: 2; justify-self: start; }
+}
+@media (max-width: 520px) {
+    .sdoc-toolbar { grid-template-columns: 1fr; }
+    .sdoc-search { grid-column: auto; }
+    .sdoc-grid { padding-inline: 10px; }
+    .sdoc-results-head { margin-inline: 10px; }
+    .sdoc-detail-card { padding: 12px; }
+    .sdoc-detail-head { padding: 12px; }
+    .sdoc-detail-head h2 { font-size: 17px; }
+    .sdoc-pager span { width: 100%; text-align: center; order: -1; }
 }
 
