@@ -1,6 +1,5 @@
 import Icon from './Icon'
 
-// Thẻ nội dung (bo góc, nền trắng – kiểu Facebook)
 export default function Card({ title, action, children, className = '' }) {
   return (
     <section className={`ute-card ${className}`}>
@@ -15,7 +14,6 @@ export default function Card({ title, action, children, className = '' }) {
   )
 }
 
-// Tiêu đề trang dạng nhãn xanh như trang online.hcmute
 export function PageHead({ title, subtitle }) {
   return (
     <div className="ute-pagehead">
@@ -25,7 +23,6 @@ export function PageHead({ title, subtitle }) {
   )
 }
 
-// Tab gạch đỏ: tabs = [{ key, label }]
 export function Tabs({ tabs, active, onChange }) {
   return (
     <div className="ute-tabs" role="tablist">
@@ -54,7 +51,6 @@ export function SearchField({ placeholder = 'Tìm kiếm', value, onChange }) {
   )
 }
 
-// Bảng đầu xanh: columns = [{ key, title, render?(row) }]
 export function DataTable({ columns, rows }) {
   return (
     <div className="ute-tablewrap">

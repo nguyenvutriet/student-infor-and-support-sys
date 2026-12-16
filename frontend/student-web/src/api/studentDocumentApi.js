@@ -33,5 +33,26 @@ export const listVisibleDocuments = (departmentId) =>
     api.get('/student/documents', { params: departmentId ? { departmentId } : {} })
         .then((r) => (r.data || []).map(normalize)).catch(fail)
 
+export const listVisibleDocumentPage = ({ departmentId, keyword, validity, pageNumber, pageSize = 8 }) =>
+    api.get('/student/documents/page', {
+        params: {
+            departmentId: departmentId || undefined,
+            keyword: keyword?.trim() || undefined,
+            validity: validity === 'ALL' ? undefined : validity,
+            pageNumber,
+            pageSize,
+        },
+    }).then((r) => {
+        const data = r.data || {}
+        return {
+            ...data,
+            content: (data.content || []).map(normalize),
+            pageNumber: data.pageNumber ?? pageNumber,
+            pageSize: data.pageSize ?? pageSize,
+            totalElements: data.totalElements ?? 0,
+            totalPages: data.totalPages ?? 0,
+        }
+    }).catch(fail)
+
 export const getVisibleDocument = (id) =>
     api.get(`/student/documents/${id}`).then((r) => normalize(r.data)).catch(fail)

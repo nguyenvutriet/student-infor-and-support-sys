@@ -50,11 +50,18 @@ export default function StudentDocumentDetail() {
   const replacedBy = doc.relations.find((r) => r.type === 'REPLACED_BY')
 
   return (
-    <Card>
+    <Card className="sdoc-detail-card">
       {BackButton}
-      <h2 style={{ fontSize: 20, color: 'var(--primary-dark)' }}>{doc.title}</h2>
+      <div className="sdoc-detail-head">
+        <div className="sdoc-detail-head__icon"><Icon name="file" size={26} /></div>
+        <div>
+          <span className="sdoc-detail-label">Văn bản {doc.docNumber}</span>
+          <h2>{doc.title}</h2>
+        </div>
+        <ValidityBadge validity={doc.validity} />
+      </div>
 
-      <dl className="doc-meta">
+      <dl className="doc-meta sdoc-detail-meta">
         <div><dt>Số hiệu</dt><dd>{doc.docNumber}</dd></div>
         <div><dt>Ngày đăng</dt><dd>{fmtDate(doc.createAt)}</dd></div>
         <div><dt>Cập nhật lần cuối</dt><dd>{fmtDate(doc.updateAt)}</dd></div>
@@ -71,15 +78,20 @@ export default function StudentDocumentDetail() {
         </div>
       )}
 
-      {doc.content && <p className="doc-content">{doc.content}</p>}
+      {doc.content && (
+        <section className="doc-section sdoc-content-section">
+          <h3>Nội dung tóm tắt</h3>
+          <p className="doc-content">{doc.content}</p>
+        </section>
+      )}
 
-      <section className="doc-section">
+      <section className="doc-section sdoc-attachments-section">
         <h3>Tập tin đính kèm</h3>
         <FileList files={doc.attachments} />
       </section>
 
       {doc.relations.length > 0 && (
-        <section className="doc-section">
+        <section className="doc-section sdoc-relations-section">
           <h3>Văn bản liên quan</h3>
           {doc.relations.map((r) => (
             <div className="doc-file" key={`${r.docId}-${r.type}`}>
