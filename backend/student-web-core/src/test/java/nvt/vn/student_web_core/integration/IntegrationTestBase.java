@@ -10,6 +10,11 @@ import nvt.vn.student_web_core.model.User;
 import nvt.vn.student_web_core.repository.UserRepo;
 import nvt.vn.student_web_core.service.CloudinaryService;
 import nvt.vn.student_web_core.service.OtpMailService;
+import nvt.vn.student_web_core.service.ai.AIEmbeddingService;
+import nvt.vn.student_web_core.service.ai.QdrantService;
+
+import com.openai.client.OpenAIClient;
+
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,18 +54,34 @@ abstract class IntegrationTestBase {
 
     @BeforeAll
     static void requireDocker() {
-        Assumptions.assumeTrue(DockerClientFactory.instance().isDockerAvailable(),
-                "Khong co Docker - bo qua integration test");
+        Assumptions.assumeTrue(
+                DockerClientFactory.instance().isDockerAvailable(),
+                "Khong co Docker - bo qua integration test"
+        );
     }
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
-        MYSQL.start(); // goi lai khi da chay thi khong co tac dung
+        MYSQL.start();
+
         registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
     }
 
+    // Mock OpenAI client
+    @MockitoBean
+    protected OpenAIClient openAIClient;
+
+    // Mock AI embedding service
+    @MockitoBean
+    protected AIEmbeddingService aiEmbeddingService;
+
+    // Mock Qdrant service
+    @MockitoBean
+    protected QdrantService qdrantService;
+
+    // Mock Cloudinary
     @MockitoBean
     protected CloudinaryService cloudinaryService;
 
@@ -87,10 +108,15 @@ abstract class IntegrationTestBase {
     }
 
     protected static String uid(String prefix) {
-        return prefix + "_" + UUID.randomUUID().toString().substring(0, 8);
+        return prefix + "_"
+                + UUID.randomUUID().toString().substring(0, 8);
     }
 
-    protected User createUser(Role role, String userId, AccountStatus status) {
+    protected User createUser(
+            Role role,
+            String userId,
+            AccountStatus status
+    ) {
         User user = switch (role) {
             case STUDENT -> new Student();
             case STAFF -> new Staff();
@@ -105,17 +131,31 @@ abstract class IntegrationTestBase {
     }
 
     protected User createUser(Role role) {
-        return createUser(role, uid(role.name().toLowerCase()), AccountStatus.ACTIVE);
+        return createUser(
+                role,
+                uid(role.name().toLowerCase()),
+                AccountStatus.ACTIVE
+        );
     }
 
     protected Cookie loginAs(String userId) throws Exception {
-        MvcResult result = mvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json("username", userId, "password", PASSWORD)))
+        MvcResult result = mvc.perform(
+                        post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json(
+                                        "username", userId,
+                                        "password", PASSWORD
+                                ))
+                )
                 .andExpect(status().isOk())
                 .andReturn();
         Cookie cookie = result.getResponse().getCookie(jwtCookieName);
-        assertNotNull(cookie, "Dang nhap thanh cong phai tra ve cookie JWT");
+
+        assertNotNull(
+                cookie,
+                "Dang nhap thanh cong phai tra ve cookie JWT"
+        );
+
         return cookie;
     }
 
@@ -125,7 +165,12 @@ abstract class IntegrationTestBase {
             if (i > 0) {
                 sb.append(',');
             }
-            sb.append('"').append(keyValues[i]).append("\":\"").append(keyValues[i + 1]).append('"');
+
+            sb.append('"')
+                    .append(keyValues[i])
+                    .append("\":\"")
+                    .append(keyValues[i + 1])
+                    .append('"');
         }
         return sb.append('}').toString();
     }

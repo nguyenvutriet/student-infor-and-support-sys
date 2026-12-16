@@ -7,6 +7,7 @@ import NotificationDetailModal from './notification/NotificationDetailModal'
 import { MENUS } from '../../config/menus'
 import { closeNotificationDetail, fetchUnreadNotificationCount } from '../../store/action/action'
 import '../../styles/layout.css'
+import AIChatWidget from "../ai-chat/AIChatWidget";
 
 /**
  *
@@ -115,8 +116,9 @@ export default function MainLayout({
         </div>
       </main>
 
-      {notiOpen && <NotificationDropdown onClose={closeNoti} onSeeMore={goNotifications} />}
-      {notiDetail && <NotificationDetailModal notification={notiDetail} onClose={() => dispatch(closeNotificationDetail())} />}
+      {notiOpen && (<NotificationDropdown onClose={closeNoti} onSeeMore={goNotifications} />)}
+      {notiDetail && (<NotificationDetailModal notification={notiDetail} onClose={() => dispatch(closeNotificationDetail())} />)}
+      {module === 'student' && <AIChatWidget />}
     </div>
   )
 }

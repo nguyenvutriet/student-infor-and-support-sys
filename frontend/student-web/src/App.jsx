@@ -9,6 +9,8 @@ import AdminLayout from "./components/admin/AdminLayout";
 import ReportManagement from "./components/admin/ReportManagement.jsx";
 import AccountManagement from "./components/admin/AccountManagement";
 import StatisticsDashboard from "./components/admin/StatisticsDashboard";
+import AIFeedbackManagement from "./components/admin/AIFeedbackManagement";
+import AIDocumentManagement from "./components/admin/AIDocumentManagement";
 
 import StaffDashboard from "./components/staff/StaffDashboard";
 import DocumentManagement from "./components/staff/DocumentManagement";
@@ -25,6 +27,7 @@ import DepartmentPage from "./components/student/study/DepartmentPage";
 import ResourceDetailPage from "./components/student/study/ResourceDetailPage";
 import StudentDocuments from "./components/student/documents/StudentDocuments";
 import ForgotPassword from "./components/auth/ForgotPassword.jsx";
+
 
 
 
@@ -81,7 +84,43 @@ function AdminNotifications() {
                <NotificationPage />
            </AdminLayout>
        );
-   }
+}
+
+
+function AdminAIFeedback() {
+    const { user } = useSelector((state) => state.auth);
+
+    return (
+        <AdminLayout
+            activeKey="ai-feedback"
+            user={{
+                name: user?.fullName,
+                code: user?.userId,
+                avatar: user?.avatar
+            }}
+        >
+            <AIFeedbackManagement />
+        </AdminLayout>
+    );
+}
+
+function AdminAIDocuments() {
+    const { user } = useSelector((state) => state.auth);
+
+    return (
+        <AdminLayout
+            activeKey="ai-documents"
+            user={{
+                name: user?.fullName,
+                code: user?.userId,
+                avatar: user?.avatar,
+            }}
+        >
+            <AIDocumentManagement />
+        </AdminLayout>
+    );
+}
+
 
 function App() {
     return (
@@ -119,6 +158,9 @@ function App() {
                         <Route path="/admin/posts" element={<AdminForum />} />
                         <Route path="/admin/notifications" element={<AdminNotifications />} /> 
                         <Route path="/admin/forum" element={<AdminForum />} />
+                        <Route path="/admin/ai-feedback" element={<AdminAIFeedback />} />
+                        <Route path="/admin/ai-documents" element={<AdminAIDocuments />} />
+
                     </Route>
 
                     <Route element={<PrivateRoute allowedRoles={[ROLES.STUDENT]} />}>

@@ -27,16 +27,15 @@ export const MENUS = {
     { key: 'statistical', label: 'Thống kê', icon: 'chart', path: '/staff/statistics' },
   ],
   admin: [
-    { key: 'dashboard', label: 'Tổng quan', icon: 'dashboard', path: '/admin' },
     { key: 'notifications', label: 'Thông báo cá nhân', icon: 'bell', path: '/admin/notifications' },
     { group: 'Người dùng' },
     { key: 'accounts', label: 'Quản lý tài khoản', icon: 'users', path: '/admin/accounts' },
-    { key: 'departments', label: 'Khoa / Viện', icon: 'building', path: '/admin/departments' },
     { group: 'Kiểm duyệt' },
     { key: 'reports', label: 'Quản lý báo cáo vi phạm', icon: 'flag', path: '/admin/reports' },
     { key: 'forums', label: 'Diễn đàn', icon: 'forum', path: '/admin/forum' },
+    { key: 'ai-feedback', label: 'Phản hồi AI', icon: 'file', path: '/admin/ai-feedback' },
     { group: 'Hệ thống' },
-    { key: 'announcements', label: 'Thông báo hệ thống', icon: 'megaphone', path: '/admin/announcements' },
     { key: 'statistics', label: 'Thống kê', icon: 'chart', path: '/admin/statistics' },
+    { key: 'ai-documents', label: 'Quản lý tài liệu AI', icon: 'file', path: '/admin/ai-documents' },
   ],
 }
