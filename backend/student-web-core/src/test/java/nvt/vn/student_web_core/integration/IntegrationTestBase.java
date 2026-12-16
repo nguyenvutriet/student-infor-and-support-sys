@@ -1,16 +1,13 @@
 package nvt.vn.student_web_core.integration;
 
 import jakarta.servlet.http.Cookie;
-
 import nvt.vn.student_web_core.model.AccountStatus;
 import nvt.vn.student_web_core.model.Admin;
 import nvt.vn.student_web_core.model.Role;
 import nvt.vn.student_web_core.model.Staff;
 import nvt.vn.student_web_core.model.Student;
 import nvt.vn.student_web_core.model.User;
-
 import nvt.vn.student_web_core.repository.UserRepo;
-
 import nvt.vn.student_web_core.service.CloudinaryService;
 import nvt.vn.student_web_core.service.OtpMailService;
 import nvt.vn.student_web_core.service.ai.AIEmbeddingService;
@@ -21,7 +18,6 @@ import com.openai.client.OpenAIClient;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,7 +32,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
-
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.mysql.MySQLContainer;
 
@@ -91,16 +86,13 @@ abstract class IntegrationTestBase {
     @MockitoBean
     protected CloudinaryService cloudinaryService;
 
-    // Mock email service
     @MockitoBean
     protected OtpMailService otpMailService;
 
     @Autowired
     private WebApplicationContext webApplicationContext;
-
     @Autowired
     protected UserRepo userRepo;
-
     @Autowired
     protected PasswordEncoder passwordEncoder;
 
@@ -131,13 +123,11 @@ abstract class IntegrationTestBase {
             case STAFF -> new Staff();
             case ADMIN -> new Admin();
         };
-
         user.setUserId(userId);
         user.setFullName("Nguoi dung " + userId);
         user.setEmail(userId + "@test.local");
         user.setPassword(passwordEncoder.encode(PASSWORD));
         user.setStatus(status);
-
         return userRepo.save(user);
     }
 
@@ -160,7 +150,6 @@ abstract class IntegrationTestBase {
                 )
                 .andExpect(status().isOk())
                 .andReturn();
-
         Cookie cookie = result.getResponse().getCookie(jwtCookieName);
 
         assertNotNull(
@@ -173,7 +162,6 @@ abstract class IntegrationTestBase {
 
     protected static String json(String... keyValues) {
         StringBuilder sb = new StringBuilder("{");
-
         for (int i = 0; i < keyValues.length; i += 2) {
             if (i > 0) {
                 sb.append(',');
@@ -185,8 +173,6 @@ abstract class IntegrationTestBase {
                     .append(keyValues[i + 1])
                     .append('"');
         }
-
         return sb.append('}').toString();
     }
 }
-
