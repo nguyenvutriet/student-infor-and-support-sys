@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Khoa JWT gia chi dung cho integration test"
+paths = [
+    '''backend/student-web-core/src/test/resources/application-integration\.properties'''
+]
