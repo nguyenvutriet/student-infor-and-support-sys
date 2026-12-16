@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import HomeRedirect from "./components/commom/HomeRedirect";
 import Login from "./components/auth/Login";
 import { ROLES } from "./utils/roles";
@@ -28,18 +28,6 @@ import ResourceDetailPage from "./components/student/study/ResourceDetailPage";
 import StudentDocuments from "./components/student/documents/StudentDocuments";
 import ForgotPassword from "./components/auth/ForgotPassword.jsx";
 
-
-
-
-
-
-function AdminDashboard() {
-    return (
-        <AdminLayout activeKey="dashboard">
-            <h1>Giao diện ADMIN</h1>
-        </AdminLayout>
-    );
-}
 
 function AdminAccounts() {
     return (
@@ -151,7 +139,7 @@ function App() {
                     </Route>
 
                     <Route element={<PrivateRoute allowedRoles={[ROLES.ADMIN]} />}>
-                        <Route path="/admin" element={<AdminDashboard />} />
+                        <Route path="/admin" element={<Navigate to="/admin/accounts" replace />} />
                         <Route path="/admin/accounts" element={<AdminAccounts />} />
                         <Route path="/admin/reports" element={<AdminReports />} />
                         <Route path="/admin/statistics" element={<AdminStatistics />} />
