@@ -29,11 +29,8 @@ import nvt.vn.student_web_core.repository.CommentRepo;
 import nvt.vn.student_web_core.model.ForumPost;
 import nvt.vn.student_web_core.model.ViewStatus;
 import nvt.vn.student_web_core.repository.ForumPostRepo;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-
-import java.util.Map;
 
 import nvt.vn.student_web_core.service.PostService;
 import nvt.vn.student_web_core.util.AuthUtil;

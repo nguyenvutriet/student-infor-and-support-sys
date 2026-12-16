@@ -168,7 +168,7 @@ public class ForgotPasswordService {
                     MSG_CONFIRM_WRONG);
         }
 
-        User user = userRepo.findById(request.username().trim())
+        User user = userRepo.findById(key)
                 .orElseThrow(() -> new ForgotPasswordException(HttpStatus.BAD_REQUEST, "USERNAME_NOT_FOUND",
                         "username", MSG_USERNAME_WRONG));
         if (user.getStatus() == AccountStatus.LOCKED) {
@@ -184,7 +184,7 @@ public class ForgotPasswordService {
         requireField(username, "username", "Vui lòng nhập tên tài khoản");
         requireField(email, "email", "Vui lòng nhập email");
 
-        User user = userRepo.findById(username.trim()).orElseThrow(() ->
+        User user = userRepo.findById(key(username)).orElseThrow(() ->
                 new ForgotPasswordException(HttpStatus.BAD_REQUEST, "USERNAME_NOT_FOUND", "username",
                         MSG_USERNAME_WRONG));
 

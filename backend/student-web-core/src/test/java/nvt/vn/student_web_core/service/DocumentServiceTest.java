@@ -13,10 +13,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -337,4 +339,253 @@ class DocumentServiceTest {
         assertEquals(ValidityStatus.EXPIRED, doc1.getValidity());
         assertEquals("EXPIRED", resp.validity());
     }
+
+    @Test
+    void testDepartments_whenNotLoggedIn_throwsLoginRequiredWithoutReadingDepartments() {
+        when(authUtil.loggedInUser()).thenReturn(null);
+
+        SecurityException ex = assertThrows(SecurityException.class,
+                () -> documentService.departments());
+
+        assertEquals("Vui lòng đăng nhập để thực hiện chức năng này", ex.getMessage());
+        verify(departmentRepo, never()).findAll();
+    }
+
+    @Test
+    void testDepartments_whenLoggedInStudent_mapsNamesAndReplacesNullNameWithEmpty() {
+        when(authUtil.loggedInUser()).thenReturn(new Student());
+        Department unnamed = new Department();
+        unnamed.setDepartmentId("KHAC");
+        unnamed.setName(null);
+        when(departmentRepo.findAll()).thenReturn(List.of(deptIT, unnamed));
+
+        List<java.util.Map<String, String>> result = documentService.departments();
+
+        assertEquals(2, result.size());
+        assertEquals("CNTT", result.get(0).get("departmentId"));
+        assertEquals("", result.get(1).get("name"));
+    }
+
+    @Test
+    void testStudentList_whenTitleBlank_usesListByDepartmentAndStatus() {
+        when(authUtil.loggedInUser()).thenReturn(new Student());
+        when(documentRepo.findAllByDepartmentAndStatus("CNTT", ViewStatus.VISIBLE)).thenReturn(List.of());
+
+        List<DocumentResponse> result = documentService.studentList("CNTT", "   ");
+
+        assertTrue(result.isEmpty());
+        verify(documentRepo).findAllByDepartmentAndStatus("CNTT", ViewStatus.VISIBLE);
+        verify(documentRepo, never()).searchByDepartmentAndStatus(anyString(), any(), anyString());
+    }
+
+    @Test
+    void testStudentList_whenTitleProvided_trimsTitleBeforeSearching() {
+        when(authUtil.loggedInUser()).thenReturn(new Student());
+        when(documentRepo.searchByDepartmentAndStatus("CNTT", ViewStatus.VISIBLE, "quyết định"))
+                .thenReturn(List.of());
+
+        List<DocumentResponse> result = documentService.studentList("CNTT", "  quyết định  ");
+
+        assertTrue(result.isEmpty());
+        verify(documentRepo).searchByDepartmentAndStatus("CNTT", ViewStatus.VISIBLE, "quyết định");
+        verify(documentRepo, never()).findAllByDepartmentAndStatus(anyString(), any());
+    }
+
+    @Test
+    void testStudentDetail_whenDocumentHidden_throwsDocumentNotFoundWithoutReturningData() {
+        when(authUtil.loggedInUser()).thenReturn(new Student());
+        Document hidden = new Document();
+        hidden.setDocId(1);
+        hidden.setStatus(ViewStatus.HIDDEN);
+        when(documentRepo.findById(1)).thenReturn(Optional.of(hidden));
+
+        NoSuchElementException ex = assertThrows(NoSuchElementException.class,
+                () -> documentService.studentDetail(1));
+
+        assertEquals("Văn bản không tồn tại", ex.getMessage());
+        verify(relationRepo, never()).findIncoming(anyCollection());
+    }
+
+    @Test
+    void testStaffList_whenStaffHasNoDepartment_throwsStateExceptionWithoutRepositoryCall() {
+        Staff unassigned = new Staff();
+        unassigned.setUserId("staff2");
+        unassigned.setDepartment(null);
+        when(authUtil.loggedInUser()).thenReturn(unassigned);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> documentService.staffList(null));
+
+        assertEquals("Nhân viên chưa được gán đơn vị phụ trách", ex.getMessage());
+        verify(documentRepo, never()).findAllByDepartment(anyString());
+    }
+
+    @Test
+    void testCreateDocument_whenRequiredFieldIsBlank_throwsValidationExceptionWithoutWrites() {
+        DocumentRequest req = new DocumentRequest("Số hiệu", "", "Nội dung", null, null, List.of());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> documentService.create(req, null));
+
+        assertEquals("Vui lòng điền đầy đủ thông tin bắt buộc", ex.getMessage());
+        verify(documentRepo, never()).existsByDocNumberIgnoreCase(anyString());
+        verify(documentRepo, never()).save(any(Document.class));
+        verify(notificationService, never()).send(anyString(), any(), anyString());
+    }
+
+    @Test
+    void testCreateDocument_whenDocNumberDuplicate_throwsDuplicateWithoutSave() {
+        DocumentRequest req = new DocumentRequest("01/QĐ-CNTT", "Tiêu đề", "Nội dung", "IN_EFFECT", null, List.of());
+        when(documentRepo.existsByDocNumberIgnoreCase("01/QĐ-CNTT")).thenReturn(true);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> documentService.create(req, null));
+
+        assertEquals("Số hiệu văn bản đã tồn tại", ex.getMessage());
+        verify(documentRepo, never()).save(any(Document.class));
+    }
+
+    @Test
+    void testCreateDocument_whenValidityInvalid_throwsValidityException() {
+        DocumentRequest req = new DocumentRequest("01/QĐ-CNTT", "Tiêu đề", "Nội dung", "UNKNOWN", null, List.of());
+        when(documentRepo.existsByDocNumberIgnoreCase("01/QĐ-CNTT")).thenReturn(false);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> documentService.create(req, null));
+
+        assertEquals("Tình trạng hiệu lực không hợp lệ", ex.getMessage());
+        verify(documentRepo, never()).save(any(Document.class));
+    }
+
+    @Test
+    void testCreateDocument_whenRelationDocIdMissing_throwsRelationException() {
+        DocumentRequest req = new DocumentRequest("01/QĐ-CNTT", "Tiêu đề", "Nội dung", "IN_EFFECT", null,
+                List.of(new DocumentRequest.RelationRequest(null, "AMENDS")));
+        when(documentRepo.existsByDocNumberIgnoreCase("01/QĐ-CNTT")).thenReturn(false);
+        when(documentRepo.save(any(Document.class))).thenAnswer(i -> {
+            Document d = i.getArgument(0); d.setDocId(1); return d;
+        });
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> documentService.create(req, null));
+
+        assertEquals("Văn bản liên quan không hợp lệ", ex.getMessage());
+    }
+
+    @Test
+    void testCreateDocument_whenRelationTypeInvalid_throwsRelationTypeException() {
+        Document related = new Document(); related.setDocId(2); related.setDepartment(deptIT);
+        DocumentRequest req = new DocumentRequest("01/QĐ-CNTT", "Tiêu đề", "Nội dung", "IN_EFFECT", null,
+                List.of(new DocumentRequest.RelationRequest(2, "UNKNOWN")));
+        when(documentRepo.existsByDocNumberIgnoreCase("01/QĐ-CNTT")).thenReturn(false);
+        when(documentRepo.save(any(Document.class))).thenAnswer(i -> {
+            Document d = i.getArgument(0); d.setDocId(1); return d;
+        });
+        when(documentRepo.findById(2)).thenReturn(Optional.of(related));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> documentService.create(req, null));
+
+        assertEquals("Loại quan hệ không hợp lệ: UNKNOWN", ex.getMessage());
+    }
+
+    @Test
+    void testUpdateDocument_whenKeepAttachmentIdInvalid_throwsAndDoesNotSave() {
+        Document doc = new Document();
+        doc.setDocId(1); doc.setDocNumber("01/QĐ-CNTT"); doc.setTitle("Cũ"); doc.setContent("Nội dung cũ");
+        doc.setValidity(ValidityStatus.IN_EFFECT); doc.setStatus(ViewStatus.VISIBLE); doc.setDepartment(deptIT);
+        doc.setAttachments(new ArrayList<>());
+        when(documentRepo.findById(1)).thenReturn(Optional.of(doc));
+        when(documentRepo.existsByDocNumberIgnoreCaseAndDocIdNot("01/QĐ-CNTT", 1)).thenReturn(false);
+        DocumentRequest req = new DocumentRequest("01/QĐ-CNTT", "Mới", "Nội dung mới", "IN_EFFECT", List.of("missing"), List.of());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> documentService.update(1, req, null));
+
+        assertEquals("Tập tin giữ lại không hợp lệ", ex.getMessage());
+        verify(documentRepo, never()).saveAndFlush(any(Document.class));
+    }
+
+    @Test
+    void testUpdateDocument_whenDuplicateDocNumber_throwsDuplicateWithoutSave() {
+        Document doc = new Document(); doc.setDocId(1); doc.setDepartment(deptIT);
+        when(documentRepo.findById(1)).thenReturn(Optional.of(doc));
+        when(documentRepo.existsByDocNumberIgnoreCaseAndDocIdNot("02/QĐ-CNTT", 1)).thenReturn(true);
+        DocumentRequest req = new DocumentRequest("02/QĐ-CNTT", "Tiêu đề", "Nội dung", "IN_EFFECT", null, List.of());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> documentService.update(1, req, null));
+
+        assertEquals("Số hiệu văn bản đã tồn tại", ex.getMessage());
+        verify(documentRepo, never()).saveAndFlush(any(Document.class));
+    }
+
+    @Test
+    void testStaffDetail_whenDocumentBelongsToAnotherDepartment_throwsForbidden() {
+        Document doc = new Document(); doc.setDocId(1); doc.setDepartment(deptOther);
+        when(documentRepo.findById(1)).thenReturn(Optional.of(doc));
+
+        SecurityException ex = assertThrows(SecurityException.class,
+                () -> documentService.staffDetail(1));
+
+        assertEquals("Bạn không có quyền thao tác văn bản này", ex.getMessage());
+        verify(relationRepo, never()).findIncoming(anyCollection());
+    }
+
+    @Test
+    void testStaffDetail_whenNotLoggedIn_throwsLoginSecurityException() {
+        when(authUtil.loggedInUser()).thenReturn(null);
+
+        SecurityException ex = assertThrows(SecurityException.class,
+                () -> documentService.staffDetail(1));
+
+        assertEquals("Chỉ nhân viên mới được thực hiện chức năng này", ex.getMessage());
+        verify(documentRepo, never()).findById(anyInt());
+    }
+
+    @Test
+    void testStaffList_whenTitleProvided_trimsTitleBeforeSearch() {
+        when(documentRepo.searchByDepartment("CNTT", "quyết định")).thenReturn(List.of());
+
+        List<DocumentResponse> result = documentService.staffList("  quyết định  ");
+
+        assertTrue(result.isEmpty());
+        verify(documentRepo).searchByDepartment("CNTT", "quyết định");
+        verify(documentRepo, never()).findAllByDepartment(anyString());
+    }
+
+    @Test
+    void testSetVisibility_updatesStatusAndTimestamp() {
+        Document doc = new Document();
+        doc.setDocId(1); doc.setDocNumber("01/QĐ-CNTT"); doc.setTitle("Tiêu đề"); doc.setContent("Nội dung");
+        doc.setValidity(ValidityStatus.IN_EFFECT); doc.setStatus(ViewStatus.VISIBLE); doc.setDepartment(deptIT);
+        doc.setStaff(staff); doc.setAttachments(new ArrayList<>()); doc.setRelatedDocuments(new ArrayList<>());
+        when(documentRepo.findById(1)).thenReturn(Optional.of(doc));
+        when(documentRepo.save(doc)).thenReturn(doc);
+
+        DocumentResponse result = documentService.setVisibility(1, ViewStatus.HIDDEN);
+
+        assertEquals(ViewStatus.HIDDEN, doc.getStatus());
+        assertEquals("HIDDEN", result.status());
+        assertNotNull(doc.getUpdateAt());
+    }
+
+    @Test
+    void testCreateDocument_withAttachment_uploadsAndIncludesNotification() {
+        MockMultipartFile file = new MockMultipartFile("file", "quyet-dinh.pdf", "application/pdf", "pdf".getBytes());
+        DocumentRequest req = new DocumentRequest("01/QĐ-CNTT", "Quyết định", "Nội dung", "IN_EFFECT", null, List.of());
+        when(documentRepo.existsByDocNumberIgnoreCase("01/QĐ-CNTT")).thenReturn(false);
+        when(cloudinaryService.upload(file, "attachments"))
+                .thenReturn(new CloudinaryService.UploadedFile("public-1", "https://cdn/quyet-dinh.pdf", "raw", "pdf", 4));
+        when(documentRepo.save(any(Document.class))).thenAnswer(i -> {
+            Document d = i.getArgument(0); d.setDocId(1); return d;
+        });
+
+        DocumentResponse result = documentService.create(req, List.of(file));
+
+        assertEquals("Quyết định", result.title());
+        assertEquals(1, result.attachments().size());
+        verify(notificationService).send(eq("staff1"), eq(NotificationType.NEW_DOCUMENT), contains("Quyết định"));
+    }
+
 }

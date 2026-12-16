@@ -30,6 +30,12 @@ export default function DocumentForm({ mode, id, onDone, onCancel, onBack, onMis
 
   const replaced = derived.some((r) => r.type === 'REPLACED_BY')
 
+  const onMissingRef = useRef(onMissing)
+
+  useEffect(() => {
+    onMissingRef.current = onMissing
+  })
+
   useEffect(() => {
     if (!isEdit) return
     let alive = true
@@ -44,7 +50,7 @@ export default function DocumentForm({ mode, id, onDone, onCancel, onBack, onMis
           })))
           setLoading(false)
         })
-        .catch(() => alive && onMissing())
+        .catch(() => alive && onMissingRef.current())
     return () => { alive = false }
   }, [id, isEdit])
 
@@ -63,7 +69,6 @@ export default function DocumentForm({ mode, id, onDone, onCancel, onBack, onMis
 
   const submit = async () => {
     const errs = {}
-    if (!docNumber.trim()) errs.docNumber = 'Vui lòng nhập số hiệu'
     if (!title.trim()) errs.title = 'Vui lòng nhập tiêu đề'
     if (!content.trim()) errs.content = 'Vui lòng nhập nội dung'
     setErrors(errs)
@@ -111,7 +116,7 @@ export default function DocumentForm({ mode, id, onDone, onCancel, onBack, onMis
         {formError && <div className="doc-alert" role="alert">{formError}</div>}
 
         <div className="doc-field">
-          <label htmlFor="doc-number">Số hiệu <span className="doc-req">*</span></label>
+          <label htmlFor="doc-number">Số hiệu</label>
           <input id="doc-number" className={
               `doc-input ${errors.docNumber ? 'doc-input--error' : ''}`
           } style={{ maxWidth: 320 }} value={docNumber} maxLength={50}

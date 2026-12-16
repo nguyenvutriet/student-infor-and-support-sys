@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+  <suppress until="2027-06-30Z">
+    <notes>Bao nham: CVE-2022-31691 la loi cua plugin Spring Tools cho Eclipse/VSCode, khong phai thu vien spring-boot-devtools. So 4.1.2 chi trung dai phien ban cua "spring_tools".</notes>
+    <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring-boot-devtools@.*$</packageUrl>
+    <cve>CVE-2022-31691</cve>
+  </suppress>
+  <suppress until="2027-06-30Z">
+    <notes>Bao nham: CVE-2025-15104 la loi cua Nu Html Checker (validator.nu), khong phai Hibernate Validator.</notes>
+    <packageUrl regex="true">^pkg:maven/org\.hibernate\.validator/hibernate-validator@.*$</packageUrl>
+    <cve>CVE-2025-15104</cve>
+  </suppress>
+  <suppress until="2027-06-30Z">
+    <notes>Khop nham CPE angus_mail (do tin cay Low). CVE-2025-7962 la loi Jakarta Mail truoc 2.0.2; thu vien mail thuc te cua du an la angus-mail 2.0.5.</notes>
+    <packageUrl regex="true">^pkg:maven/org\.eclipse\.angus/angus-activation@.*$</packageUrl>
+    <cve>CVE-2025-7962</cve>
+  </suppress>
+
+  <suppress until="2027-03-01Z">
+    <notes>Swagger UI da tat tren production; ma JS chi nam trong jar, khong duoc phuc vu. Cho ban springdoc/swagger-ui moi co DOMPurify >= 3.5.0.</notes>
+    <packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\.16$</packageUrl>
+    <vulnerabilityName regex="true">.*</vulnerabilityName>
+  </suppress>
+
+  <suppress until="2027-03-01Z">
+    <notes>Loi nam trong lop vi du ExtractEmbeddedFiles cua PDFBox; du an khong goi lop nay.</notes>
+    <packageUrl regex="true">^pkg:maven/org\.apache\.pdfbox/pdfbox@3\.0\.5$</packageUrl>
+    <cve>CVE-2026-33929</cve>
+  </suppress>
+
+</suppressions>

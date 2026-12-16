@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Card, { PageHead, SearchField } from "../commom/Card";
 import { adminReportApi } from "../../api/adminReportApi";
 import "../../styles/reports.css";
@@ -11,30 +11,8 @@ import { format } from "date-fns";
 
 const PAGE_SIZE = 8;
 
-export default function ReportPostManagement() {
-    const [reports, setReports] = useState([]);
-    const [search, setSearch] = useState("");
-    const [statusFilter, setStatusFilter] = useState("ALL");
-    const [typeFilter, setTypeFilter] = useState("ALL");
-    const [currentPage, setCurrentPage] = useState(1);
-
-    const [startDate, setStartDate] = useState("");
-    const [endDate, setEndDate] = useState("");
-    const [sortNewestFirst, setSortNewestFirst] = useState(true);
-
-    const [loading, setLoading] = useState(false);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [notice, setNotice] = useState("");
-
-    const [selectedReport, setSelectedReport] = useState(null);
-    const [violation, setViolation] = useState(true);
-    const [adminNote, setAdminNote] = useState("");
-
-    const navigate = useNavigate();
-
-    // Chuẩn hóa dữ liệu báo cáo
-    const normalizeReport = (item) => ({
+function normalizeReport(item) {
+    return {
         ...item,
         reportId: item.reportId,
         reportType: item.reportType,
@@ -54,21 +32,78 @@ export default function ReportPostManagement() {
         targetPostStatus: item.targetPostStatus ?? null,
         adminNote: item.adminNote || "",
         handledBy: item.handledBy || "",
-    });
+    };
+}
 
-    // Lấy danh sách báo cáo tổng hợp
-    const fetchData = async () => {
+export default function ReportPostManagement() {
+    const [reports, setReports] = useState([]);
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("ALL");
+    const [typeFilter, setTypeFilter] = useState("ALL");
+    const [currentPage, setCurrentPage] = useState(1);
+
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
+    const [sortNewestFirst, setSortNewestFirst] = useState(true);
+
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+
+    const [selectedReport, setSelectedReport] = useState(null);
+    const [violation, setViolation] = useState(true);
+    const [adminNote, setAdminNote] = useState("");
+
+    const navigate = useNavigate();
+
+    // Lấy danh sách báo cáo
+    const fetchData = useCallback(async () => {
+        const data = await adminReportApi.listAll();
+
+        return Array.isArray(data)
+            ? data.map(normalizeReport)
+            : [];
+    }, []);
+
+    useEffect(() => {
+        let active = true;
+
+        fetchData()
+            .then((data) => {
+                if (!active) return;
+
+                setReports(data);
+                setError("");
+            })
+            .catch((err) => {
+                if (!active) return;
+
+                console.error("Lỗi tải báo cáo:", err);
+
+                setError(
+                    err.response?.data?.message ||
+                    "Không thể tải danh sách báo cáo."
+                );
+            })
+            .finally(() => {
+                if (active) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [fetchData]);
+
+    const handleRefresh = async () => {
+        setLoading(true);
+        setError("");
+
         try {
-            setLoading(true);
-            setError("");
-
-            const data = await adminReportApi.listAll();
-
-            setReports(
-                Array.isArray(data)
-                    ? data.map(normalizeReport)
-                    : []
-            );
+            const data = await fetchData();
+            setReports(data);
         } catch (err) {
             console.error("Lỗi tải báo cáo:", err);
 
@@ -80,10 +115,6 @@ export default function ReportPostManagement() {
             setLoading(false);
         }
     };
-
-    useEffect(() => {
-        fetchData();
-    }, []);
 
     // Thống kê tự động từ danh sách tổng hợp
     const statistics = useMemo(() => ({
@@ -180,10 +211,6 @@ export default function ReportPostManagement() {
         currentPageSafe * PAGE_SIZE
     );
 
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [search, statusFilter, typeFilter, startDate, endDate]);
-
     // Định dạng ngày
     const formatDate = (value) => {
         if (!value) return "Chưa có";
@@ -256,7 +283,8 @@ export default function ReportPostManagement() {
 
             setNotice("Đã xử lý báo cáo thành công.");
 
-            await fetchData();
+            const updatedReports = await fetchData();
+            setReports(updatedReports);
         } catch (err) {
             console.error("Lỗi xử lý báo cáo:", err);
 
@@ -312,7 +340,7 @@ export default function ReportPostManagement() {
                     <button
                         type="button"
                         className="ute-btn"
-                        onClick={fetchData}
+                        onClick={handleRefresh}
                         disabled={loading}
                     >
                         ↻ Làm mới
@@ -325,7 +353,10 @@ export default function ReportPostManagement() {
                     {/* Khung tìm kiếm */}
                     <SearchField
                         value={search}
-                        onChange={setSearch}
+                        onChange={(value) => {
+                            setSearch(value);
+                            setCurrentPage(1);
+                        }}
                         placeholder="Tìm mã báo cáo, nội dung, tác giả, người báo cáo..."
                     />
 
@@ -333,9 +364,10 @@ export default function ReportPostManagement() {
                     <div className="cr-toolbar__filters">
                         <DatePicker
                             selected={startDate ? new Date(`${startDate}T00:00:00`) : null}
-                            onChange={(date) =>
-                                setStartDate(date ? format(date, "yyyy-MM-dd") : "")
-                            }
+                            onChange={(date) => {
+                                setStartDate(date ? format(date, "yyyy-MM-dd") : "");
+                                setCurrentPage(1);
+                            }}
                             dateFormat="dd/MM/yyyy"
                             locale={vi}
                             placeholderText="Từ ngày"
@@ -347,9 +379,10 @@ export default function ReportPostManagement() {
 
                         <DatePicker
                             selected={endDate ? new Date(`${endDate}T00:00:00`) : null}
-                            onChange={(date) =>
-                                setEndDate(date ? format(date, "yyyy-MM-dd") : "")
-                            }
+                            onChange={(date) => {
+                                setEndDate(date ? format(date, "yyyy-MM-dd") : "");
+                                setCurrentPage(1);
+                            }}
                             dateFormat="dd/MM/yyyy"
                             locale={vi}
                             placeholderText="Đến ngày"
@@ -363,7 +396,10 @@ export default function ReportPostManagement() {
                         <select
                             className="cr-filter"
                             value={typeFilter}
-                            onChange={(e) => setTypeFilter(e.target.value)}
+                            onChange={(e) => {
+                                setTypeFilter(e.target.value);
+                                setCurrentPage(1);
+                            }}
                         >
                             <option value="ALL">Tất cả loại báo cáo</option>
                             <option value="POST">Bài viết</option>
@@ -373,7 +409,10 @@ export default function ReportPostManagement() {
                         <select
                             className="cr-filter"
                             value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
+                            onChange={(e) => {
+                                setStatusFilter(e.target.value);
+                                setCurrentPage(1);
+                            }}
                         >
                             <option value="ALL">Tất cả trạng thái</option>
                             <option value="PENDING">Chờ xử lý</option>
@@ -389,6 +428,7 @@ export default function ReportPostManagement() {
                                 onClick={() => {
                                     setStartDate("");
                                     setEndDate("");
+                                    setCurrentPage(1);
                                 }}
                             >
                                 Xóa ngày
@@ -456,11 +496,6 @@ export default function ReportPostManagement() {
 
                                 <tbody>
                                     {paginatedReports.map((report) => {
-                                        const isViolation =
-                                            report.reportType === "POST"
-                                                ? report.targetStatus === "HIDDEN"
-                                                : report.targetStatus === false;
-
                                         return (
                                             <tr key={report.reportId}>
                                             <td>

@@ -1,6 +1,5 @@
 package nvt.vn.student_web_core.service;
 
-import nvt.vn.student_web_core.handler.TooManyLoginAttemptsException;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
