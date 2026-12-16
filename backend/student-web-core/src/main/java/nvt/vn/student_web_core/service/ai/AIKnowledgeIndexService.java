@@ -6,7 +6,6 @@ import nvt.vn.student_web_core.model.ai.AIKnowledgeChunk;
 import nvt.vn.student_web_core.model.ai.AIKnowledgeDocument;
 import nvt.vn.student_web_core.repository.ai.AIKnowledgeChunkRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 

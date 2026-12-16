@@ -7,7 +7,6 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import nvt.vn.student_web_core.model.User;
-import nvt.vn.student_web_core.model.ai.AIKnowledgeStatus;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -72,6 +71,9 @@ public class AIKnowledgeDocument {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+    @Column(length = 500)
+    private String publicId;
 
     // Các đoạn nội dung được trích xuất
     @OneToMany(

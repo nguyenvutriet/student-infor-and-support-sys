@@ -25,11 +25,13 @@ public class QdrantService {
             RestClient.Builder restClientBuilder,
             ObjectMapper objectMapper,
             @Value("${qdrant.url}") String qdrantUrl,
+            @Value("${qdrant.api-key}") String qdrantApiKey,
             @Value("${qdrant.collection}") String collection,
-            @Value("${qdrant.vector-size:1536}") int vectorSize) {
+            @Value("${qdrant.vector-size}") int vectorSize) {
 
         this.restClient = restClientBuilder
                 .baseUrl(qdrantUrl)
+                .defaultHeader("api-key", qdrantApiKey)
                 .build();
 
         this.objectMapper = objectMapper;

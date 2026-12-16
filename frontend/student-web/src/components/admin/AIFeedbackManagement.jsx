@@ -71,31 +71,36 @@ export default function AIFeedbackManagement() {
     const [saving, setSaving] = useState(false)
 
     async function loadFeedbacks() {
-        setLoading(true)
-        setError('')
-
         try {
-            const data = await adminAIFeedbackApi.list()
+            const data = await adminAIFeedbackApi.list();
 
             const rows = Array.isArray(data)
                 ? data
-                : data?.content ?? data?.data ?? []
+                : data?.content ?? data?.data ?? [];
 
-            setFeedbacks(rows.map(normalizeFeedback))
+            setFeedbacks(rows.map(normalizeFeedback));
+            setError('');
         } catch (e) {
             setError(
                 e.response?.data?.message ||
                 e.message ||
                 'Không thể tải danh sách phản hồi AI.'
-            )
+            );
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
     }
 
+    function handleRefresh() {
+        setLoading(true);
+        loadFeedbacks();
+    }
+
     useEffect(() => {
-        loadFeedbacks()
-    }, [])
+        Promise.resolve().then(() => {
+            loadFeedbacks();
+        });
+    }, []);
 
     const filteredFeedbacks = useMemo(() => {
         const keyword = search.trim().toLowerCase()
@@ -262,7 +267,7 @@ export default function AIFeedbackManagement() {
                         <button
                             type="button"
                             className="aif-refresh"
-                            onClick={loadFeedbacks}
+                            onClick={handleRefresh}
                             disabled={loading}
                         >
                             ↻ Làm mới

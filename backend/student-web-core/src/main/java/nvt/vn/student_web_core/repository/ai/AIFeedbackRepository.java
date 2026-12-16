@@ -5,6 +5,7 @@ import nvt.vn.student_web_core.model.ai.AIFeedback;
 import nvt.vn.student_web_core.model.ai.AIReviewStatus;
 import nvt.vn.student_web_core.model.ai.AIFeedbackRating;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -40,4 +41,11 @@ public interface AIFeedbackRepository
 
     // Đếm số đánh giá đang chờ xử lý
     long countByReviewStatus(AIReviewStatus reviewStatus);
+
+    @EntityGraph(attributePaths = {
+            "message",
+            "user",
+            "reviewedBy"
+    })
+    List<AIFeedback> findAllByOrderByCreatedAtDesc();
 }

@@ -361,8 +361,8 @@ public class AITextExtractionService {
 
             // Đường dẫn Tesseract
             // Đường dẫn cố định đến Tesseract
-            String tesseractPath =
-                    "C:\\Program Files\\Tesseract-OCR\\tesseract.exe";
+            String tesseractPath = System.getenv()
+                    .getOrDefault("TESSERACT_CMD", "tesseract");
 
             log.info("Tesseract executable: {}", tesseractPath);
 
@@ -407,10 +407,11 @@ public class AITextExtractionService {
             Map<String, String> environment =
                     processBuilder.environment();
 
-            String tessdataPrefix =
-                    "C:\\Program Files\\Tesseract-OCR\\tessdata";
+            String tessdataPrefix = environment.get("TESSDATA_PREFIX");
 
-            environment.put("TESSDATA_PREFIX", tessdataPrefix);
+            if (tessdataPrefix != null && !tessdataPrefix.isBlank()) {
+                log.info("TESSDATA_PREFIX: {}", tessdataPrefix);
+            }
 
             log.info("TESSDATA_PREFIX: {}", tessdataPrefix);
 

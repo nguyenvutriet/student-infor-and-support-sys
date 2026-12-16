@@ -29,8 +29,10 @@ public interface AIMessageRepository
     );
 
     // Lấy tin nhắn theo vai trò người gửi
-    List<AIMessage> findByConversation_ConversationIdAndSenderType(
+    Optional<AIMessage>
+    findFirstByConversation_ConversationIdAndSenderTypeAndMessageIdLessThanOrderByMessageIdDesc(
             Long conversationId,
-            AIMessageRole senderType
+            AIMessageRole senderType,
+            Long messageId
     );
 }

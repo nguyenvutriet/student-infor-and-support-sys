@@ -9,7 +9,6 @@ import nvt.vn.student_web_core.model.ai.AIKnowledgeStatus;
 import nvt.vn.student_web_core.payload.ai.AIKnowledgeDocumentDTO;
 import nvt.vn.student_web_core.repository.ai.AIKnowledgeDocumentRepository;
 import nvt.vn.student_web_core.payload.ai.AIKnowledgeDocumentUploadRequest;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

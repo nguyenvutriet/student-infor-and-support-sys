@@ -3,13 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import {
     Bot,
     X,
-    Minus,
     Send,
     Sparkles,
     GraduationCap,
     BookOpen,
     Clock,
-    Plus,
     History,
     FileText,
     MessageSquare,
@@ -234,7 +232,7 @@ export default function AIChatWidget() {
             // Cập nhật trạng thái ngay trên giao diện
             setMessages(prev =>
                 prev.map(msg =>
-                    msg.messgaeId === messageId
+                    msg.messageId === messageId
                         ? {
                             ...msg,
                             feedbackSubmitted: true,

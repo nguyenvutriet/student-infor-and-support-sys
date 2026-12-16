@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
-import nvt.vn.student_web_core.model.ai.AIMessageRole;
 
 import java.time.LocalDateTime;
 

@@ -7,9 +7,6 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import nvt.vn.student_web_core.model.User;
-import nvt.vn.student_web_core.model.ai.AIFeedbackRating;
-import nvt.vn.student_web_core.model.ai.AIFeedbackReason;
-import nvt.vn.student_web_core.model.ai.AIReviewStatus;
 
 import java.time.LocalDateTime;
 

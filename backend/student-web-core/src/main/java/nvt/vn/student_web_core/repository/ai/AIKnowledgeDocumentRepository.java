@@ -40,4 +40,12 @@ public interface AIKnowledgeDocumentRepository
     List<AIKnowledgeDocument> findByTitleContainingIgnoreCase(
             String title
     );
+
+    // Lấy toàn bộ tài liệu, sắp xếp mới nhất trước
+    List<AIKnowledgeDocument> findAllByOrderByCreatedAtDesc();
+
+    // Lấy tài liệu theo danh mục, sắp xếp mới nhất trước
+    List<AIKnowledgeDocument> findByCategoryOrderByCreatedAtDesc(
+            String category
+    );
 }

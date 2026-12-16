@@ -3,11 +3,9 @@ package nvt.vn.student_web_core.model.ai;
 
 import jakarta.persistence.*;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.NoArgsConstructor;
-
+import lombok.Setter;
 import nvt.vn.student_web_core.model.User;
-import nvt.vn.student_web_core.model.ai.AIImprovementStatus;
 
 import java.time.LocalDateTime;
 

@@ -27,4 +27,6 @@ public interface AIKnowledgeChunkRepository
 
     // Xóa toàn bộ Chunk thuộc tài liệu
     void deleteByDocument_DocumentId(Long documentId);
+
+    List<AIKnowledgeChunk> findByDocument_DocumentId(Long documentId);
 }

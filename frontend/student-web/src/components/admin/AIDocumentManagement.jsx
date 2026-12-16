@@ -59,7 +59,7 @@ export default function AIDocumentManagement() {
 
     const [currentPage, setCurrentPage] = useState(1);
 
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
     const [processingId, setProcessingId] = useState(null);
 
@@ -98,8 +98,15 @@ export default function AIDocumentManagement() {
         }
     };
 
-    useEffect(() => {
+    const handleRefresh = () => {
+        setLoading(true);
         fetchDocuments();
+    };
+
+    useEffect(() => {
+        Promise.resolve().then(() => {
+            fetchDocuments();
+        });
     }, []);
 
     // =========================================
@@ -508,7 +515,7 @@ export default function AIDocumentManagement() {
                         <button
                             type="button"
                             className="ute-btn ute-btn--light"
-                            onClick={fetchDocuments}
+                            onClick={handleRefresh}
                             disabled={loading}
                         >
                             ↻ Làm mới
