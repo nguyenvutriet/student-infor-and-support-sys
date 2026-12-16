@@ -7,7 +7,10 @@ import '../../../styles/student-documents.css'
 export default function StudentDocuments({ view = 'list' }) {
   return (
     <>
-      <PageHead title={view === 'detail' ? 'Chi tiết văn bản' : 'Văn bản'} />
+      <PageHead
+        title={view === 'detail' ? 'Chi tiết văn bản' : 'Kho văn bản'}
+        subtitle={view === 'detail' ? 'Xem đầy đủ nội dung và tài liệu đính kèm' : 'Tra cứu văn bản, quy định và quyết định của nhà trường'}
+      />
       {view === 'detail' ? <StudentDocumentDetail /> : <StudentDocumentList />}
     </>
   )
