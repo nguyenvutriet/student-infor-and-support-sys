@@ -29,18 +29,6 @@ import StudentDocuments from "./components/student/documents/StudentDocuments";
 import ForgotPassword from "./components/auth/ForgotPassword.jsx";
 
 
-
-
-
-
-function AdminDashboard() {
-    return (
-        <AdminLayout activeKey="dashboard">
-            <h1>Giao diện ADMIN</h1>
-        </AdminLayout>
-    );
-}
-
 function AdminAccounts() {
     return (
         <AdminLayout activeKey="accounts">
