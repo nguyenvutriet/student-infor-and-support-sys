@@ -17,10 +17,8 @@ export default function Topbar({
   module,
   user,
   unreadNotifications = 0,
-  unreadMessages = 0,
   onLogoClick,
   onNotifications,
-  onMessages,
   onChangePassword,
 }) {
   const [open, setOpen] = useState(false)
