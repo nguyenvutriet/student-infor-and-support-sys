@@ -1,6 +1,8 @@
 
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
+
 import Topbar from '../commom/Topbar'
 import Sidebar from '../commom/Sidebar'
 import '../../styles/layout.css'
@@ -20,8 +22,18 @@ export default function AdminLayout({
     const navigate = useNavigate()
     const [collapsed, setCollapsed] = useState(false)
 
+    // Lấy thông tin tài khoản đăng nhập từ Redux
+    const authUser = useSelector((state) => state.auth?.user)
+
+    // Chuẩn hóa thông tin người dùng dùng chung cho toàn bộ trang Admin
+    const displayUser = {
+        name: authUser?.fullName || authUser?.name || user?.name || 'Người dùng',
+        code: authUser?.userId || authUser?.code || user?.code || '',
+        avatar: authUser?.avatar || user?.avatar || null,
+    }
+
     const toggleMenu = () => {
-        setCollapsed(current => !current)
+        setCollapsed((current) => !current)
     }
 
     const handleNavigate = (item) => {
@@ -31,25 +43,26 @@ export default function AdminLayout({
     }
 
     return (
-        <div className={`ute-app ${collapsed ? 'ute-app--collapsed' : ''}`} data-module="admin">
+        <div
+            className={`ute-app ${collapsed ? 'ute-app--collapsed' : ''}`}
+            data-module="admin"
+        >
             <Sidebar
                 module="admin"
                 activeKey={activeKey}
                 onNavigate={handleNavigate}
                 badges={badges}
-                user={user}
+                user={displayUser}
                 onToggle={toggleMenu}
                 collapsed={collapsed}
             />
 
             <Topbar
                 module="admin"
-                user={user}
+                user={displayUser}
                 unreadNotifications={unreadNotifications}
                 unreadMessages={unreadMessages}
-                onLogoClick={() => {
-                    navigate('/admin')
-                }}
+                onLogoClick={() => navigate('/admin')}
                 onNotifications={onNotifications}
                 onMessages={onMessages}
                 onProfile={onProfile}

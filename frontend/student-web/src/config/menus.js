@@ -6,7 +6,6 @@ export const MODULE_LABELS = {
 
 export const MENUS = {
   student: [
-    { key: 'home', label: 'Trang chủ', icon: 'home', path: '/student' },
     { key: 'notifications', label: 'Thông báo cá nhân', icon: 'bell', path: '/student/notifications' },
     { group: 'Hỗ trợ' },
     { key: 'forum', label: 'Diễn đàn', icon: 'forum', path: '/student/forum' },

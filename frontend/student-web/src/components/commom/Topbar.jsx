@@ -17,11 +17,8 @@ export default function Topbar({
   module,
   user,
   unreadNotifications = 0,
-  unreadMessages = 0,
   onLogoClick,
   onNotifications,
-  onMessages,
-  onProfile,
   onChangePassword,
 }) {
   const [open, setOpen] = useState(false)
@@ -59,12 +56,6 @@ const handleCancelLogout = () => setConfirmLogout(false)
       <div className="ute-topbar__bar">
 
       <div className="ute-topbar__right">
-        {module !== 'admin' && (
-          <button type="button" className="ute-iconbtn" onClick={onMessages} aria-label="Tin nhắn">
-            <Icon name="chat" />
-            {unreadMessages > 0 && <span className="ute-iconbtn__badge">{unreadMessages}</span>}
-          </button>
-        )}
         <button type="button" className="ute-iconbtn" onClick={onNotifications} aria-label="Thông báo">
           <Icon name="bell" />
           {unreadNotifications > 0 && <span className="ute-iconbtn__badge">{unreadNotifications}</span>}
@@ -83,19 +74,6 @@ const handleCancelLogout = () => setConfirmLogout(false)
                   <span>{MODULE_LABELS[module]}</span>
                 </div>
               </div>
-              <button
-                  type="button"
-                  className="ute-dropdown__item"
-                  onClick={() => {
-                    setOpen(false);
-                    onProfile?.();
-                  }}
-              >
-              <span className="ute-dropdown__ico">
-                <Icon name="user" />
-              </span>
-                Trang cá nhân
-              </button>
 
               <button
                   type="button"
