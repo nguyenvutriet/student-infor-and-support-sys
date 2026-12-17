@@ -3,11 +3,14 @@ package nvt.vn.student_web_core.service;
 import nvt.vn.student_web_core.handler.ResourceNotFoundException;
 import nvt.vn.student_web_core.model.Department;
 import nvt.vn.student_web_core.model.FileAttachment;
+import nvt.vn.student_web_core.model.ResourceType;
 import nvt.vn.student_web_core.model.Staff;
 import nvt.vn.student_web_core.model.StudyResource;
 import nvt.vn.student_web_core.payload.student.DepartmentDetailResponse;
 import nvt.vn.student_web_core.payload.student.DepartmentSummaryResponse;
 import nvt.vn.student_web_core.repository.DepartmentRepo;
+import nvt.vn.student_web_core.repository.StudyResourceRepo;
+import nvt.vn.student_web_core.model.ViewStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -25,6 +29,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,6 +40,8 @@ class DepartmentServiceImplTest {
 
     @Mock
     private DepartmentRepo departmentRepo;
+    @Mock
+    private StudyResourceRepo studyResourceRepo;
 
     @InjectMocks
     private DepartmentServiceImpl service;
@@ -54,8 +62,13 @@ class DepartmentServiceImplTest {
         head = new Staff();
         head.setUserId("st001");
         head.setDepartment(cntt);
-        when(departmentRepo.countByExam()).thenReturn(4L);
-        when(departmentRepo.countByDocument()).thenReturn(9L);
+
+        when(studyResourceRepo.countVisibleGroupByDepartment(ViewStatus.VISIBLE)).thenReturn(List.of(
+                new Object[]{"CNTT", ResourceType.EXAM, 4L},
+                new Object[]{"CNTT", ResourceType.DOCUMENT, 9L}));
+        when(studyResourceRepo.countVisibleByDepartment(ViewStatus.VISIBLE, "CNTT")).thenReturn(List.of(
+                new Object[]{ResourceType.EXAM, 4L},
+                new Object[]{ResourceType.DOCUMENT, 9L}));
     }
 
     private StudyResource resource(int id, LocalDateTime createAt) {
@@ -110,21 +123,39 @@ class DepartmentServiceImplTest {
     }
 
     @Test
-    @DisplayName("findDepartment: khoa chua co nguoi phu trach -> ResourceNotFoundException")
-    void find_noHead() {
-        cntt.setHeadOfDepartment(null);
-        when(departmentRepo.findById("CNTT")).thenReturn(Optional.of(cntt));
-        ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class, () -> service.findDepartment("CNTT"));
-        assertEquals("Khoa/viện chưa có người phụ trách", ex.getMessage());
+    @DisplayName("getAllDepartment: so de thi/tai lieu tinh RIENG tung khoa (loi cu: moi khoa deu hien tong toan he thong)")
+    void getAll_countsPerDepartment() {
+        Department ck = new Department();
+        ck.setDepartmentId("CK");
+        ck.setName("Co khi");
+        Department empty = new Department();
+        empty.setDepartmentId("YT");
+        empty.setName("Tram y te");
+        when(studyResourceRepo.countVisibleGroupByDepartment(ViewStatus.VISIBLE)).thenReturn(List.of(
+                new Object[]{"CNTT", ResourceType.EXAM, 4L},
+                new Object[]{"CNTT", ResourceType.DOCUMENT, 9L},
+                new Object[]{"CK", ResourceType.EXAM, 1L}));
+        when(departmentRepo.findAll()).thenReturn(List.of(cntt, ck, empty));
+
+        List<DepartmentSummaryResponse> result = service.getAllDepartment();
+
+        assertEquals(4L, result.get(0).getExamCount());
+        assertEquals(9L, result.get(0).getDocumentCount());
+        assertEquals(1L, result.get(1).getExamCount());
+        assertEquals(0L, result.get(1).getDocumentCount());
+        assertEquals(0L, result.get(2).getExamCount());
+        assertEquals(0L, result.get(2).getDocumentCount());
     }
 
     @Test
-    @DisplayName("findDepartment: tra ve thong tin khoa + toi da 6 tai lieu moi nhat, moi nhat truoc")
+    @DisplayName("findDepartment: tra ve thong tin khoa + so luong rieng cua khoa + tai lieu moi nhat, moi nhat truoc")
     void find_recentResourcesLimitedAndSorted() {
-        for (int i = 1; i <= 8; i++) {
-            head.getStudyResources().add(resource(i, LocalDateTime.of(2026, 1, i, 8, 0)));
+        List<StudyResource> latest = new java.util.ArrayList<>();
+        for (int i = 8; i >= 3; i--) {
+            latest.add(resource(i, LocalDateTime.of(2026, 1, i, 8, 0)));
         }
-        cntt.setHeadOfDepartment(head);
+        when(studyResourceRepo.findRecentVisibleByDepartment(eq(ViewStatus.VISIBLE), eq("CNTT"), any(Pageable.class)))
+                .thenReturn(latest);
         when(departmentRepo.findById("CNTT")).thenReturn(Optional.of(cntt));
 
         DepartmentDetailResponse res = service.findDepartment("CNTT");
@@ -147,10 +178,15 @@ class DepartmentServiceImplTest {
     }
 
     @Test
-    @DisplayName("findDepartment: khoa co nguoi phu trach nhung chua dang tai lieu -> danh sach tai lieu rong")
+    @DisplayName("findDepartment: khoa chua dang tai lieu -> danh sach rong, so luong = 0")
     void find_noResources() {
-        cntt.setHeadOfDepartment(head);
+        when(studyResourceRepo.countVisibleByDepartment(ViewStatus.VISIBLE, "CNTT")).thenReturn(List.of());
         when(departmentRepo.findById("CNTT")).thenReturn(Optional.of(cntt));
-        assertTrue(service.findDepartment("CNTT").getRecentResources().isEmpty());
+
+        DepartmentDetailResponse res = service.findDepartment("CNTT");
+
+        assertTrue(res.getRecentResources().isEmpty());
+        assertEquals(0L, res.getExamCount());
+        assertEquals(0L, res.getDocumentCount());
     }
 }
