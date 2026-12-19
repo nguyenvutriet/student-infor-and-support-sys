@@ -3,6 +3,7 @@ package nvt.vn.student_web_core.repository;
 import nvt.vn.student_web_core.model.ResourceType;
 import nvt.vn.student_web_core.model.StudyResource;
 import nvt.vn.student_web_core.model.ViewStatus;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -57,4 +58,32 @@ public interface StudyResourceRepo extends JpaRepository<StudyResource, Integer>
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to
     );
+
+    List<StudyResource> findByStatusOrderByCreateAtDesc(ViewStatus status, Pageable pageable);
+
+    @Query("""
+        SELECT r FROM StudyResource r
+        WHERE r.status = :visible
+          AND r.staff.department.departmentId = :deptId
+        ORDER BY r.createAt DESC
+    """)
+    List<StudyResource> findRecentVisibleByDepartment(@Param("visible") ViewStatus visible,
+                                                      @Param("deptId") String deptId,
+                                                      Pageable pageable);
+
+    @Query("""
+        SELECT r.staff.department.departmentId, r.resourceType, COUNT(r) FROM StudyResource r
+        WHERE r.status = :visible
+        GROUP BY r.staff.department.departmentId, r.resourceType
+    """)
+    List<Object[]> countVisibleGroupByDepartment(@Param("visible") ViewStatus visible);
+
+    @Query("""
+        SELECT r.resourceType, COUNT(r) FROM StudyResource r
+        WHERE r.status = :visible
+          AND r.staff.department.departmentId = :deptId
+        GROUP BY r.resourceType
+    """)
+    List<Object[]> countVisibleByDepartment(@Param("visible") ViewStatus visible,
+                                            @Param("deptId") String deptId);
 }
