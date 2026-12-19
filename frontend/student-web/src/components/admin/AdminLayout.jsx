@@ -1,10 +1,18 @@
 
-import { useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useCallback, useEffect, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 
 import Topbar from '../commom/Topbar'
 import Sidebar from '../commom/Sidebar'
+import NotificationDropdown from '../commom/notification/NotificationDropdown'
+import NotificationDetailModal from '../commom/notification/NotificationDetailModal'
+
+import {
+    closeNotificationDetail,
+    fetchUnreadNotificationCount,
+} from '../../store/action/action'
+
 import '../../styles/layout.css'
 
 export default function AdminLayout({
@@ -12,24 +20,56 @@ export default function AdminLayout({
     children,
     user,
     badges,
-    unreadNotifications,
-    unreadMessages,
-    onNotifications,
-    onMessages,
-    onProfile,
     onLogout,
 }) {
     const navigate = useNavigate()
-    const [collapsed, setCollapsed] = useState(false)
+    const dispatch = useDispatch()
 
-    // Lấy thông tin tài khoản đăng nhập từ Redux
+    const [collapsed, setCollapsed] = useState(false)
+    const [notiOpen, setNotiOpen] = useState(false)
+
+    // Lấy thông tin tài khoản từ Redux
     const authUser = useSelector((state) => state.auth?.user)
 
-    // Chuẩn hóa thông tin người dùng dùng chung cho toàn bộ trang Admin
+    // Lấy dữ liệu thông báo từ Redux
+    const unreadCount = useSelector(
+        (state) => state.notification?.unreadCount
+    )
+    const notiDetail = useSelector(
+        (state) => state.notification?.detail
+    )
+
+    // Chuẩn hóa thông tin người dùng
     const displayUser = {
         name: authUser?.fullName || authUser?.name || user?.name || 'Người dùng',
         code: authUser?.userId || authUser?.code || user?.code || '',
         avatar: authUser?.avatar || user?.avatar || null,
+    }
+
+    // Tải số thông báo chưa đọc và cập nhật mỗi 60 giây
+    useEffect(() => {
+        dispatch(fetchUnreadNotificationCount())
+
+        const timer = setInterval(() => {
+            dispatch(fetchUnreadNotificationCount())
+        }, 60000)
+
+        return () => clearInterval(timer)
+    }, [dispatch])
+
+    const closeNoti = useCallback(() => {
+        setNotiOpen(false)
+    }, [])
+
+    // Mở hoặc đóng dropdown thông báo
+    const toggleNoti = () => {
+        setNotiOpen((current) => !current)
+    }
+
+    // Điều hướng đến trang thông báo Admin
+    const goNotifications = () => {
+        closeNoti()
+        navigate('/admin/notifications')
     }
 
     const toggleMenu = () => {
@@ -60,12 +100,13 @@ export default function AdminLayout({
             <Topbar
                 module="admin"
                 user={displayUser}
-                unreadNotifications={unreadNotifications}
-                unreadMessages={unreadMessages}
+                unreadNotifications={
+                    typeof unreadCount === 'number' && unreadCount > 0
+                        ? unreadCount
+                        : undefined
+                }
                 onLogoClick={() => navigate('/admin')}
-                onNotifications={onNotifications}
-                onMessages={onMessages}
-                onProfile={onProfile}
+                onNotifications={toggleNoti}
                 onLogout={onLogout}
             />
 
@@ -76,6 +117,22 @@ export default function AdminLayout({
                     </div>
                 </div>
             </main>
+
+            {/* Dropdown thông báo */}
+            {notiOpen && (
+                <NotificationDropdown
+                    onClose={closeNoti}
+                    onSeeMore={goNotifications}
+                />
+            )}
+
+            {/* Chi tiết thông báo */}
+            {notiDetail && (
+                <NotificationDetailModal
+                    notification={notiDetail}
+                    onClose={() => dispatch(closeNotificationDetail())}
+                />
+            )}
         </div>
     )
 }
