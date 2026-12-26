@@ -94,6 +94,28 @@ export async function listDocuments(title) {
   }
 }
 
+export async function listDocumentPage({ page = 1, size = 10, keyword, status, validity } = {}) {
+  try {
+    const { data } = await api.get('/staff/documents/page', {
+      params: {
+        page,
+        size,
+        keyword: keyword || undefined,
+        status: status && status !== 'ALL' ? status : undefined,
+        validity: validity && validity !== 'ALL' ? validity : undefined,
+      },
+    })
+    return {
+      ...data,
+      content: (data?.content || []).map(normalize),
+      totalElements: data?.totalElements ?? 0,
+      totalPages: data?.totalPages ?? 0,
+    }
+  } catch (e) {
+    handleError(e)
+  }
+}
+
 export async function getDocument(id) {
   try {
     const { data } = await api.get(`/staff/documents/${id}`); return normalize(data)

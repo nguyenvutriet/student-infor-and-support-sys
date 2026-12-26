@@ -14,6 +14,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 @Service
@@ -24,6 +26,9 @@ public class ChatService {
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
     private static final int MAX_CONTENT = 255;
     private static final int MAX_NOTE = 200;
+    private static final String ZON_ID = "Asia/Ho_Chi_Minh";
+    private static final String REQUEST_CHANGED = "REQUEST_CHANGED";
+    private static final String RESOLVED_MESSAGE = "Yêu cầu không còn trong trạng thái xử lý";
 
     private final RequestRepo requestRepo;
     private final MessageRepo messageRepo;
@@ -43,7 +48,7 @@ public class ChatService {
 
     /** Chỉ được thu hồi tin nhắn trong vòng N phút kể từ lúc gửi (đổi bằng chat.recall-window-minutes trong application.properties). */
     @Value("${chat.recall-window-minutes:10}")
-    private int recallWindowMinutes;
+    private int recallWindowMinutes = 10;
 
     /** OWNER: sinh viên tạo; DEPT: nhân viên đơn vị tiếp nhận; INVITED: đơn vị được mời đã tiếp nhận; INVITED_PENDING: được mời nhưng chưa tiếp nhận. */
     private enum Access { OWNER, DEPT, INVITED, INVITED_PENDING }
@@ -111,7 +116,7 @@ public class ChatService {
     }
 
     private void notifyUsers(Collection<String> userIds, NotificationType type, String content) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of(ZON_ID));
         for (String uid : userIds) {
             Notification n = new Notification();
             n.setUser(userRepo.getReferenceById(uid));
@@ -134,7 +139,7 @@ public class ChatService {
         h.setActorName(a.user().getFullName());
         h.setDepartmentName(deptName);
         h.setNote(note == null || note.isBlank() ? null : note);
-        h.setCreateAt(LocalDateTime.now());
+        h.setCreateAt(LocalDateTime.now(ZoneId.of(ZON_ID)));
         historyRepo.save(h);
     }
 
@@ -144,7 +149,7 @@ public class ChatService {
         m.setSender(sender);
         m.setContent(content);
         m.setType(type);
-        m.setSendAt(LocalDateTime.now());
+        m.setSendAt(LocalDateTime.now(ZoneId.of(ZON_ID)));
         return messageRepo.save(m);
     }
 
@@ -176,7 +181,7 @@ public class ChatService {
         }
         if (!conToReq.isEmpty()) {
             for (Object[] row : messageRepo.lastMessageTimes(new ArrayList<>(conToReq.keySet())))
-                res.merge(conToReq.get((Integer) row[0]), (LocalDateTime) row[1], ChatService::later);
+                res.merge(conToReq.get( row[0]), (LocalDateTime) row[1], ChatService::later);
         }
         for (Object[] row : historyRepo.lastHistoryTimes(rs.stream().map(Request::getRequestId).toList()))
             res.merge((Integer) row[0], (LocalDateTime) row[1], ChatService::later);
@@ -297,7 +302,7 @@ public class ChatService {
         Department dept = departmentRepo.findById(deptId)
                 .orElseThrow(() -> ChatException.badRequest("Đơn vị tiếp nhận không tồn tại"));
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of(ZON_ID));
         Conversation c = new Conversation();
         c.setSubject(subject);
         c.setCreatedAt(now);
@@ -383,7 +388,7 @@ public class ChatService {
                 fa.setFileUrl(up.url());
                 fa.setFileType(f.getContentType());
                 fa.setFileSize((int) up.bytes());
-                fa.setCreateAt(LocalDateTime.now());
+                fa.setCreateAt(LocalDateTime.now(ZoneId.of(ZON_ID)));
                 fa.setMessage(m);
                 fa.setRequest(r);
                 // Không gọi fileRepo.save(): Message.attachments có cascade ALL nên file được lưu cùng tin nhắn khi flush.
@@ -415,7 +420,9 @@ public class ChatService {
                 || m.getType() == MessageType.SYSTEM || m.isRecalled()
                 || r.getStatus() != RequestStatus.ACCEPTED)
             throw ChatException.conflict("Thu hồi tin nhắn không thành công");
-        if (m.getSendAt() != null && Duration.between(m.getSendAt(), LocalDateTime.now()).toMinutes() >= recallWindowMinutes)
+        OffsetDateTime now = OffsetDateTime.now(ZoneId.of(ZON_ID));
+        OffsetDateTime sendAt = m.getSendAt() == null ? null : m.getSendAt().atOffset(now.getOffset());
+        if (sendAt == null || Duration.between(sendAt, now).toMinutes() >= recallWindowMinutes)
             throw ChatException.conflict("Đã quá " + recallWindowMinutes + " phút kể từ lúc gửi nên không thể thu hồi tin nhắn");
 
         m.setRecalled(true);
@@ -442,17 +449,17 @@ public class ChatService {
         // Đơn vị được mời hỗ trợ bấm tiếp nhận → bắt đầu được tham gia nhắn tin
         if (l.access() == Access.INVITED_PENDING) {
             if (r.getStatus() != RequestStatus.ACCEPTED)
-                throw ChatException.conflict("Yêu cầu không còn trong trạng thái xử lý");
+                throw ChatException.conflict(RESOLVED_MESSAGE);
             SupportInvitation si = invitationRepo.findByRequest_RequestIdAndDepartment_DepartmentId(r.getRequestId(), a.departmentId())
                     .orElseThrow(() -> ChatException.notFound("Lời mời hỗ trợ không còn tồn tại"));
             si.setAccepted(true);
-            si.setAcceptedAt(LocalDateTime.now());
+            si.setAcceptedAt(LocalDateTime.now(ZoneId.of(ZON_ID)));
             addHistory(r, RequestStatus.ACCEPTED, "Tiếp nhận lời mời hỗ trợ", a, a.departmentName(), null);
             notifyUsers(staffIdsOf(r.getToDepartment().getDepartmentId()), NotificationType.REQUEST_ACCEPTED,
                     a.departmentName() + " đã tiếp nhận lời mời hỗ trợ yêu cầu \"" + r.getSubject() + "\"");
             Set<String> to = recipients(r);
             systemLine(r, a, a.departmentName() + " đã tham gia hỗ trợ", to);
-            emit("REQUEST_CHANGED", r, null, to);
+            emit(REQUEST_CHANGED, r, null, to);
             return toDetail(r, Access.INVITED);
         }
         if (l.access() != Access.DEPT) throw ChatException.forbidden("Bạn không có quyền tiếp nhận yêu cầu này");
@@ -463,7 +470,7 @@ public class ChatService {
         addHistory(r, RequestStatus.ACCEPTED, "Tiếp nhận yêu cầu", a, r.getToDepartment().getName(), null);
         notifyUsers(List.of(r.getStudent().getUserId()), NotificationType.REQUEST_ACCEPTED,
                 "Yêu cầu của bạn đã được tiếp nhận");
-        emit("REQUEST_CHANGED", r, null, recipients(r));
+        emit(REQUEST_CHANGED, r, null, recipients(r));
         return toDetail(r, Access.DEPT);
     }
 
@@ -484,7 +491,7 @@ public class ChatService {
 
         if (l.access() == Access.INVITED_PENDING) {
             if (r.getStatus() != RequestStatus.ACCEPTED)
-                throw ChatException.conflict("Yêu cầu không còn trong trạng thái xử lý");
+                throw ChatException.conflict(RESOLVED_MESSAGE);
             SupportInvitation si = invitationRepo.findByRequest_RequestIdAndDepartment_DepartmentId(r.getRequestId(), a.departmentId())
                     .orElseThrow(() -> ChatException.notFound("Lời mời hỗ trợ không còn tồn tại"));
             invitationRepo.delete(si);
@@ -493,7 +500,7 @@ public class ChatService {
                     a.departmentName() + " từ chối lời mời hỗ trợ yêu cầu \"" + r.getSubject() + "\". Lý do: " + why);
             Set<String> to = recipients(r, a.departmentId());
             systemLine(r, a, a.departmentName() + " đã từ chối lời mời hỗ trợ", to);
-            emit("REQUEST_CHANGED", r, null, to);
+            emit(REQUEST_CHANGED, r, null, to);
             return null;
         }
         if (l.access() != Access.DEPT) throw ChatException.forbidden("Bạn không có quyền từ chối yêu cầu này");
@@ -510,14 +517,14 @@ public class ChatService {
                     current.getName() + " từ chối tiếp nhận và trả lại yêu cầu \"" + r.getSubject() + "\". Lý do: " + why);
             Set<String> to = recipients(r, current.getDepartmentId());
             systemLine(r, a, current.getName() + " đã từ chối tiếp nhận, yêu cầu được trả về " + previous.getName(), to);
-            emit("REQUEST_CHANGED", r, null, to);
+            emit(REQUEST_CHANGED, r, null, to);
             return null;
         }
 
         r.setStatus(RequestStatus.REJECTED);
         notifyUsers(List.of(r.getStudent().getUserId()), NotificationType.REQUEST_REJECTED,
-                "Yêu cầu \"" + r.getSubject() + "\" bị từ chối tiếp nhận. Lý do: " + why);
-        emit("REQUEST_CHANGED", r, null, recipients(r));
+                String.format("Yêu cầu %s bị từ chối tiếp nhận. Lý do: %s", r.getSubject(), why));
+        emit(REQUEST_CHANGED, r, null, recipients(r));
         return toDetail(r, Access.DEPT);
     }
 
@@ -543,7 +550,7 @@ public class ChatService {
         Request r = l.request();
         if (l.access() != Access.DEPT) throw ChatException.forbidden("Chỉ đơn vị phụ trách mới được chuyển tiếp");
         if (r.getStatus() != RequestStatus.ACCEPTED)
-            throw ChatException.conflict("Yêu cầu không còn trong trạng thái xử lý");
+            throw ChatException.conflict(RESOLVED_MESSAGE);
         Department target = departmentRepo.findById(targetId)
                 .orElseThrow(() -> ChatException.badRequest("Đơn vị nhận không tồn tại"));
         Department old = r.getToDepartment();
@@ -555,7 +562,7 @@ public class ChatService {
         log.setForwardTo(target);
         log.setReceiveFrom(old);
         log.setNote(note.isEmpty() ? null : note);
-        log.setForwardAt(LocalDateTime.now());
+        log.setForwardAt(LocalDateTime.now(ZoneId.of(ZON_ID)));
         forwardingLogRepo.save(log);
 
         // Đơn vị nhận trở thành đơn vị tiếp nhận chính → bỏ lời mời hỗ trợ (nếu có) của đơn vị đó
@@ -573,7 +580,7 @@ public class ChatService {
 
         Set<String> to = recipients(r, old.getDepartmentId());
         systemLine(r, a, "Yêu cầu đã được chuyển tiếp đến " + target.getName(), to);
-        emit("REQUEST_CHANGED", r, null, to);
+        emit(REQUEST_CHANGED, r, null, to);
         return toDetail(r, Access.DEPT);
     }
 
@@ -589,7 +596,7 @@ public class ChatService {
         Request r = l.request();
         if (l.access() != Access.DEPT) throw ChatException.forbidden("Chỉ đơn vị phụ trách mới được mời đơn vị hỗ trợ");
         if (r.getStatus() != RequestStatus.ACCEPTED)
-            throw ChatException.conflict("Yêu cầu không còn trong trạng thái xử lý");
+            throw ChatException.conflict(RESOLVED_MESSAGE);
 
         List<Department> added = new ArrayList<>();
         for (String did : ids) {
@@ -601,7 +608,7 @@ public class ChatService {
             si.setRequest(r);
             si.setDepartment(d);
             si.setNote(msg.isEmpty() ? null : msg);
-            si.setInvitedAt(LocalDateTime.now());
+            si.setInvitedAt(LocalDateTime.now(ZoneId.of(ZON_ID)));
             si.setAccepted(false);
             invitationRepo.save(si);
             added.add(d);
@@ -616,7 +623,7 @@ public class ChatService {
         }
         Set<String> to = recipients(r);
         systemLine(r, a, names + " đã được mời tham gia hỗ trợ", to);
-        emit("REQUEST_CHANGED", r, null, to);
+        emit(REQUEST_CHANGED, r, null, to);
         return toDetail(r, Access.DEPT);
     }
 
@@ -629,12 +636,12 @@ public class ChatService {
         Request r = l.request();
         if (l.access() != Access.DEPT) throw ChatException.forbidden("Chỉ đơn vị phụ trách mới được đóng trao đổi");
         if (r.getStatus() != RequestStatus.ACCEPTED)
-            throw ChatException.conflict("Yêu cầu không còn trong trạng thái xử lý");
+            throw ChatException.conflict(RESOLVED_MESSAGE);
 
         Conversation c = r.getConversation();
         r.setStatus(RequestStatus.CLOSED);
         c.setClosed(true);
-        c.setClosedAt(LocalDateTime.now());
+        c.setClosedAt(LocalDateTime.now(ZoneId.of(ZON_ID)));
         addHistory(r, RequestStatus.CLOSED, "Đóng trao đổi", a, r.getToDepartment().getName(), n);
 
         Set<String> to = recipients(r);
@@ -642,7 +649,7 @@ public class ChatService {
         notify.remove(a.id());
         notifyUsers(notify, NotificationType.REQUEST_CLOSED, "Trao đổi cho yêu cầu \"" + r.getSubject() + "\" đã được đóng");
         systemLine(r, a, "Trao đổi đã được đóng", to);
-        emit("REQUEST_CHANGED", r, null, to);
+        emit(REQUEST_CHANGED, r, null, to);
         return toDetail(r, Access.DEPT);
     }
 

@@ -2,6 +2,8 @@ package nvt.vn.student_web_core.controller.staff;
 
 import lombok.RequiredArgsConstructor;
 import nvt.vn.student_web_core.model.ViewStatus;
+import nvt.vn.student_web_core.payload.StaffPageResponse;
+import nvt.vn.student_web_core.payload.StudyResourceResponse;
 import nvt.vn.student_web_core.payload.staff.StudyResourceRequest;
 import nvt.vn.student_web_core.service.StudyResourceService;
 import org.springframework.http.HttpStatus;
@@ -19,6 +21,19 @@ public class StudyResourceController {
 
     @GetMapping
     public Object list() { return studyResourceService.list(); }
+
+    /**
+     * Returns a filtered page; page is 1-based and size defaults to 10.
+     */
+    @GetMapping("/page")
+    public StaffPageResponse<StudyResourceResponse> page(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String resourceType,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer size) {
+        return studyResourceService.page(keyword, resourceType, status, page, size);
+    }
 
     @GetMapping("/{id}")
     public Object detail(@PathVariable Integer id) { return studyResourceService.detail(id); }

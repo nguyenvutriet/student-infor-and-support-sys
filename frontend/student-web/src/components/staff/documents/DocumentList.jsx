@@ -1,60 +1,59 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { FiChevronLeft, FiChevronRight } from 'react-icons/fi'
 import Card, { DataTable } from '../../commom/Card'
 import ValidityBadge from './ValidityBadge'
-import { listDocuments, STATUS_LABEL, VALIDITY_LABEL, fmtDate } from '../../../api/staffDocumentApi.js'
+import { listDocumentPage, STATUS_LABEL, VALIDITY_LABEL, fmtDate } from '../../../api/staffDocumentApi.js'
+
+const PAGE_SIZE = 10
 
 export default function DocumentList({ onOpen, onCreate, onEdit }) {
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [validityFilter, setValidityFilter] = useState('ALL')
-  const [state, setState] = useState({ status: 'loading', docs: [] })
-
-  const fetchDocuments = useCallback(() => {
-    return listDocuments()
-  }, [])
-
-  const load = () => {
-    setState((s) => ({ ...s, status: 'loading' }))
-
-    fetchDocuments()
-        .then((docs) => setState({ status: 'ok', docs }))
-        .catch(() => setState({ status: 'error', docs: [] }))
-  }
+  const [page, setPage] = useState(1)
+  const [retry, setRetry] = useState(0)
+  const [state, setState] = useState({
+    status: 'loading',
+    docs: [],
+    totalElements: 0,
+    totalPages: 0,
+  })
+  const queryKey = JSON.stringify([keyword, page, retry, statusFilter, validityFilter])
+  const isLoading = state.queryKey !== queryKey
 
   useEffect(() => {
     let active = true
 
-    fetchDocuments()
-        .then((docs) => {
-          if (active) setState({ status: 'ok', docs })
+    listDocumentPage({
+      page,
+      size: PAGE_SIZE,
+      keyword,
+      status: statusFilter,
+      validity: validityFilter,
+    })
+        .then((result) => {
+          if (!active) return
+          const totalPages = Math.max(1, result.totalPages)
+          if (page > totalPages) {
+            setPage(totalPages)
+            return
+          }
+          setState({
+            status: 'ok',
+            docs: result.content,
+            totalElements: result.totalElements,
+            totalPages,
+            queryKey,
+          })
         })
         .catch(() => {
-          if (active) setState({ status: 'error', docs: [] })
+          if (active) setState((current) => ({ ...current, status: 'error', queryKey }))
         })
 
     return () => {
       active = false
     }
-  }, [fetchDocuments])
-
-  const filteredDocs = useMemo(() => {
-    const search = keyword.trim().toLowerCase()
-
-    return state.docs.filter((doc) => {
-      const matchesKeyword =
-          !search ||
-          doc.docNumber?.toLowerCase().includes(search) ||
-          doc.title?.toLowerCase().includes(search)
-
-      const matchesStatus =
-          statusFilter === 'ALL' || doc.status === statusFilter
-
-      const matchesValidity =
-          validityFilter === 'ALL' || (doc.validity || 'IN_EFFECT') === validityFilter
-
-      return matchesKeyword && matchesStatus && matchesValidity
-    })
-  }, [state.docs, keyword, statusFilter, validityFilter])
+  }, [keyword, page, queryKey, retry, statusFilter, validityFilter])
 
   const columns = [
     { key: 'docNumber', title: 'Số hiệu' },
@@ -67,8 +66,7 @@ export default function DocumentList({ onOpen, onCreate, onEdit }) {
 
   return (
       <Card title="Danh sách văn bản của đơn vị" action={<button type="button" className="ute-btn" onClick={onCreate}>+ Đăng tải văn bản</button>}>
-        {state.status === 'loading' && <div className="doc-state">Đang tải...</div>}
-        {state.status === 'ok' && (
+        {isLoading && state.status !== 'ok' && <div className="doc-state">Đang tải...</div>}
             <div className="doc-filter">
               <div className="doc-filter__search">
                 <input
@@ -76,7 +74,10 @@ export default function DocumentList({ onOpen, onCreate, onEdit }) {
                     className="doc-input"
                     placeholder="Tìm theo số hiệu hoặc tiêu đề văn bản..."
                     value={keyword}
-                    onChange={(e) => setKeyword(e.target.value)}
+                    onChange={(e) => {
+                      setKeyword(e.target.value)
+                      setPage(1)
+                    }}
                 />
               </div>
 
@@ -84,7 +85,10 @@ export default function DocumentList({ onOpen, onCreate, onEdit }) {
                 <select
                     className="doc-input"
                     value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value)
+                      setPage(1)
+                    }}
                 >
                   <option value="ALL">Tất cả trạng thái</option>
                   <option value="VISIBLE">Hiển thị</option>
@@ -96,7 +100,10 @@ export default function DocumentList({ onOpen, onCreate, onEdit }) {
                 <select
                     className="doc-input"
                     value={validityFilter}
-                    onChange={(e) => setValidityFilter(e.target.value)}
+                    onChange={(e) => {
+                      setValidityFilter(e.target.value)
+                      setPage(1)
+                    }}
                 >
                   <option value="ALL">Tất cả hiệu lực</option>
                   {Object.entries(VALIDITY_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -110,31 +117,49 @@ export default function DocumentList({ onOpen, onCreate, onEdit }) {
                     setKeyword('')
                     setStatusFilter('ALL')
                     setValidityFilter('ALL')
+                    setPage(1)
                   }}
               >
                 Đặt lại
               </button>
             </div>
-        )}
 
-        {state.status === 'error' && (
+        {!isLoading && state.status === 'error' && (
             <div className="doc-state">
               <strong>Không thể tải danh sách văn bản</strong>
-              <button type="button" className="ute-btn" onClick={load}>Thử lại</button>
+              <button type="button" className="ute-btn" onClick={() => setRetry((value) => value + 1)}>Thử lại</button>
             </div>
         )}
 
-        {state.status === 'ok' && state.docs.length === 0 && (
+        {!isLoading && state.status === 'ok' && state.totalElements === 0 && !keyword.trim() && statusFilter === 'ALL' && validityFilter === 'ALL' && (
             <div className="doc-state"><strong>Chưa có văn bản nào được đăng tải</strong></div>
         )}
 
-        {state.status === 'ok' && filteredDocs.length > 0 && (
-            <DataTable columns={columns} rows={filteredDocs} />
+        {state.status === 'ok' && state.docs.length > 0 && (
+            <>
+              <div aria-busy={isLoading}>
+                <DataTable columns={columns} rows={state.docs} />
+              </div>
+              <nav className="doc-pagination" aria-label="Phân trang văn bản" aria-busy={isLoading}>
+                <span>
+                  Hiển thị {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, state.totalElements)} trong {state.totalElements} văn bản
+                </span>
+                <div className="doc-pagination__controls">
+                  <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={isLoading || page <= 1} aria-label="Trang trước" title="Trang trước">
+                    <FiChevronLeft aria-hidden="true" />
+                  </button>
+                  <span aria-live="polite">Trang {page} / {state.totalPages}</span>
+                  <button type="button" onClick={() => setPage((current) => Math.min(state.totalPages, current + 1))} disabled={isLoading || page >= state.totalPages} aria-label="Trang sau" title="Trang sau">
+                    <FiChevronRight aria-hidden="true" />
+                  </button>
+                </div>
+              </nav>
+            </>
         )}
 
-        {state.status === 'ok' &&
-            state.docs.length > 0 &&
-            filteredDocs.length === 0 && (
+        {!isLoading && state.status === 'ok' &&
+            state.totalElements === 0 &&
+            (keyword.trim() || statusFilter !== 'ALL' || validityFilter !== 'ALL') && (
                 <div className="doc-state">
                   <strong>Không tìm thấy văn bản phù hợp</strong>
                   <p>Thử thay đổi từ khóa hoặc trạng thái lọc.</p>

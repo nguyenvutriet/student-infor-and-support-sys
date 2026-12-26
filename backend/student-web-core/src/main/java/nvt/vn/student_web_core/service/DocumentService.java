@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import nvt.vn.student_web_core.payload.DocumentRequest;
 import nvt.vn.student_web_core.payload.DocumentResponse;
 import nvt.vn.student_web_core.payload.DocumentPageResponse;
+import nvt.vn.student_web_core.payload.StaffPageResponse;
 import nvt.vn.student_web_core.model.*;
 import nvt.vn.student_web_core.repository.*;
 import nvt.vn.student_web_core.util.AuthUtil;
@@ -107,6 +108,24 @@ public class DocumentService {
                 ? documentRepo.findAllByDepartment(departmentId)
                 : documentRepo.searchByDepartment(departmentId, title.trim());
         return toResponses(docs);
+    }
+
+    public StaffPageResponse<DocumentResponse> staffPage(String keyword, String status, String validity,
+                                                          Integer page, Integer size) {
+        Staff staff = currentStaff();
+        int pageNumber = page == null ? 1 : Math.max(1, page);
+        int pageSize = size == null ? 10 : Math.max(1, Math.min(size, 10));
+        PageRequest pageable = PageRequest.of(pageNumber - 1, pageSize,
+                Sort.by(Sort.Order.desc("createAt"), Sort.Order.desc("docId")));
+        Page<Document> result = documentRepo.findStaffPage(
+                staff.getDepartment().getDepartmentId(),
+                normalizeKeyword(keyword),
+                parseViewStatusFilter(status),
+                parseValidityFilter(validity),
+                pageable);
+
+        return new StaffPageResponse<>(toResponses(result.getContent()), result.getNumber() + 1,
+                result.getSize(), result.getTotalElements(), result.getTotalPages(), result.isLast());
     }
 
     public DocumentResponse staffDetail(Integer id) { return toResponse(ownedDocument(id)); }
@@ -328,6 +347,24 @@ public class DocumentService {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Tình trạng hiệu lực không hợp lệ");
         }
+    }
+
+    private String normalizeKeyword(String keyword) {
+        return keyword == null || keyword.isBlank() ? null : keyword.trim();
+    }
+
+    private ViewStatus parseViewStatusFilter(String status) {
+        if (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status.trim())) {
+            return null;
+        }
+        return ViewStatus.valueOf(status.trim().toUpperCase());
+    }
+
+    private ValidityStatus parseValidityFilter(String validity) {
+        if (validity == null || validity.isBlank() || "ALL".equalsIgnoreCase(validity.trim())) {
+            return null;
+        }
+        return ValidityStatus.valueOf(validity.trim().toUpperCase());
     }
 
     private List<DocumentResponse> toResponses(List<Document> docs) {

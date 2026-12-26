@@ -3,10 +3,13 @@ package nvt.vn.student_web_core.service;
 import nvt.vn.student_web_core.model.*;
 import nvt.vn.student_web_core.payload.DocumentRequest;
 import nvt.vn.student_web_core.payload.DocumentResponse;
+import nvt.vn.student_web_core.payload.StaffPageResponse;
 import nvt.vn.student_web_core.repository.DepartmentRepo;
 import nvt.vn.student_web_core.repository.DocumentRelationRepo;
 import nvt.vn.student_web_core.repository.DocumentRepo;
 import nvt.vn.student_web_core.util.AuthUtil;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -69,6 +72,28 @@ class DocumentServiceTest {
         staff.setDepartment(deptIT);
 
         lenient().when(authUtil.loggedInUser()).thenReturn(staff);
+    }
+
+    @Test
+    void staffPage_usesOneBasedPageAndAppliesFilters() {
+        when(documentRepo.findStaffPage(eq("CNTT"), eq("decree"), eq(ViewStatus.HIDDEN),
+                eq(ValidityStatus.EXPIRED), any(Pageable.class)))
+                .thenAnswer(invocation -> Page.empty(invocation.getArgument(4)));
+
+        StaffPageResponse<DocumentResponse> response =
+                documentService.staffPage(" decree ", "HIDDEN", "EXPIRED", 2, 25);
+
+        org.mockito.ArgumentCaptor<Pageable> pageable = org.mockito.ArgumentCaptor.forClass(Pageable.class);
+        verify(documentRepo).findStaffPage(eq("CNTT"), eq("decree"), eq(ViewStatus.HIDDEN),
+                eq(ValidityStatus.EXPIRED), pageable.capture());
+        assertEquals(1, pageable.getValue().getPageNumber());
+        assertEquals(10, pageable.getValue().getPageSize());
+        assertEquals("createAt", pageable.getValue().getSort().getOrderFor("createAt").getProperty());
+        assertEquals("DESC", pageable.getValue().getSort().getOrderFor("createAt").getDirection().name());
+        assertEquals("docId", pageable.getValue().getSort().getOrderFor("docId").getProperty());
+        assertEquals(2, response.pageNumber());
+        assertEquals(10, response.pageSize());
+        assertEquals(0, response.totalElements());
     }
 
     @Test

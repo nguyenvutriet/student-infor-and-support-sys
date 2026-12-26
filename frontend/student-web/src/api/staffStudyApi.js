@@ -33,6 +33,26 @@ export async function listStudyResources() {
     catch (e) { handleError(e) }
 }
 
+export async function listStudyResourcePage({ page = 1, size = 10, keyword, resourceType, status } = {}) {
+    try {
+        const { data } = await api.get('/staff/study-resources/page', {
+            params: {
+                page,
+                size,
+                keyword: keyword || undefined,
+                resourceType: resourceType && resourceType !== 'ALL' ? resourceType : undefined,
+                status: status && status !== 'ALL' ? status : undefined,
+            },
+        })
+        return {
+            ...data,
+            content: (data?.content || []).map(normalize),
+            totalElements: data?.totalElements ?? 0,
+            totalPages: data?.totalPages ?? 0,
+        }
+    } catch (e) { handleError(e) }
+}
+
 export async function getStudyResource(id) {
     try { const { data } = await api.get(`/staff/study-resources/${id}`); return normalize(data) }
     catch (e) { handleError(e) }

@@ -3,6 +3,8 @@ package nvt.vn.student_web_core.repository;
 import nvt.vn.student_web_core.model.ResourceType;
 import nvt.vn.student_web_core.model.StudyResource;
 import nvt.vn.student_web_core.model.ViewStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,6 +22,30 @@ public interface StudyResourceRepo extends JpaRepository<StudyResource, Integer>
         ORDER BY r.createAt DESC
     """)
     List<StudyResource> findAllByStaff(@Param("staffId") String staffId);
+
+    @Query(value = """
+        SELECT r FROM StudyResource r
+        WHERE r.staff.userId = :staffId
+          AND (:keyword IS NULL
+            OR LOWER(COALESCE(r.title, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(COALESCE(r.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND (:resourceType IS NULL OR r.resourceType = :resourceType)
+          AND (:status IS NULL OR r.status = :status)
+        """,
+        countQuery = """
+        SELECT COUNT(r) FROM StudyResource r
+        WHERE r.staff.userId = :staffId
+          AND (:keyword IS NULL
+            OR LOWER(COALESCE(r.title, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(COALESCE(r.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND (:resourceType IS NULL OR r.resourceType = :resourceType)
+          AND (:status IS NULL OR r.status = :status)
+        """)
+    Page<StudyResource> findStaffPage(@Param("staffId") String staffId,
+                                      @Param("keyword") String keyword,
+                                      @Param("resourceType") ResourceType resourceType,
+                                      @Param("status") ViewStatus status,
+                                      Pageable pageable);
 
     @Query("""
       SELECT r FROM StudyResource r

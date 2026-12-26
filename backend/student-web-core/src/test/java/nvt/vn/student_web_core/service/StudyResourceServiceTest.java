@@ -1,10 +1,13 @@
 package nvt.vn.student_web_core.service;
 
 import nvt.vn.student_web_core.model.*;
+import nvt.vn.student_web_core.payload.StaffPageResponse;
 import nvt.vn.student_web_core.payload.staff.StudyResourceRequest;
 import nvt.vn.student_web_core.payload.StudyResourceResponse;
 import nvt.vn.student_web_core.repository.StudyResourceRepo;
 import nvt.vn.student_web_core.util.AuthUtil;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,6 +47,27 @@ class StudyResourceServiceTest {
         staff.setUserId("staff1");
         staff.setFullName("Nguyen Van Staff");
         lenient().when(authUtil.loggedInUser()).thenReturn(staff);
+    }
+
+    @Test
+    void page_usesOneBasedPageAndAppliesFilters() {
+        when(resourceRepo.findStaffPage(eq("staff1"), eq("exam"), eq(ResourceType.EXAM),
+                eq(ViewStatus.HIDDEN), any(Pageable.class)))
+                .thenAnswer(invocation -> Page.empty(invocation.getArgument(4)));
+
+        StaffPageResponse<StudyResourceResponse> response =
+                service.page(" exam ", "EXAM", "HIDDEN", 2, 25);
+
+        org.mockito.ArgumentCaptor<Pageable> pageable = org.mockito.ArgumentCaptor.forClass(Pageable.class);
+        verify(resourceRepo).findStaffPage(eq("staff1"), eq("exam"), eq(ResourceType.EXAM),
+                eq(ViewStatus.HIDDEN), pageable.capture());
+        assertEquals(1, pageable.getValue().getPageNumber());
+        assertEquals(10, pageable.getValue().getPageSize());
+        assertEquals("DESC", pageable.getValue().getSort().getOrderFor("createAt").getDirection().name());
+        assertEquals("resourceId", pageable.getValue().getSort().getOrderFor("resourceId").getProperty());
+        assertEquals(2, response.pageNumber());
+        assertEquals(10, response.pageSize());
+        assertEquals(0, response.totalElements());
     }
 
     @Test
