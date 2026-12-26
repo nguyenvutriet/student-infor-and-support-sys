@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.web.multipart.MultipartFile;
@@ -567,7 +568,7 @@ class ChatServiceTest {
         message.setConversation(conversation);
         message.setSender(student);
         message.setType(MessageType.USER);
-        message.setSendAt(null);
+        message.setSendAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusSeconds(1));
         when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));
         when(messageRepo.findById(20)).thenReturn(Optional.of(message));
         when(invitationRepo.findByRequest_RequestId(10)).thenReturn(List.of());
@@ -832,7 +833,8 @@ class ChatServiceTest {
         Request request = new Request(); request.setRequestId(10); request.setStatus(RequestStatus.ACCEPTED);
         request.setStudent(student); request.setToDepartment(dept); request.setConversation(conversation);
         Message message = new Message(); message.setMessId(20); message.setConversation(conversation); message.setSender(student);
-        message.setType(MessageType.USER); message.setSendAt(null);
+        message.setType(MessageType.USER);
+        message.setSendAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusSeconds(1));
         FileAttachment attachment = new FileAttachment(); attachment.setFileId("bad-file"); attachment.setFileType("application/pdf");
         message.getAttachments().add(attachment);
         when(requestRepo.findByIdForUpdate(10)).thenReturn(Optional.of(request));

@@ -205,6 +205,8 @@
 .ute-table th { background: var(--primary-dark); color: #fff; text-align: left; font-weight: 600; padding: 11px 14px; white-space: nowrap; }
 .ute-table td { padding: 12px 14px; border-bottom: 1px solid #eceff2; vertical-align: top; }
 .ute-table tbody tr:hover { background: #f6f9fc; }
+.ute-table__row--clickable { cursor: pointer; }
+.ute-table__row--clickable:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .ute-table tbody tr:last-child td { border-bottom: 0; }
 .ute-table td a { cursor: pointer; }
 

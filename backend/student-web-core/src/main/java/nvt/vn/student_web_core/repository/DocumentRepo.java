@@ -86,6 +86,30 @@ public interface DocumentRepo extends JpaRepository<Document, Integer> {
     Page<Document> findAllByDepartmentDepartmentIdAndStatusAndValidity(String departmentId, ViewStatus status,
                                                                         ValidityStatus validity, Pageable pageable);
 
+    @Query(value = """
+        SELECT d FROM Document d
+        WHERE d.department.departmentId = :departmentId
+          AND (:keyword IS NULL
+            OR LOWER(COALESCE(d.title, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(COALESCE(d.docNumber, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND (:status IS NULL OR d.status = :status)
+          AND (:validity IS NULL OR d.validity = :validity)
+        """,
+        countQuery = """
+        SELECT COUNT(d) FROM Document d
+        WHERE d.department.departmentId = :departmentId
+          AND (:keyword IS NULL
+            OR LOWER(COALESCE(d.title, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(COALESCE(d.docNumber, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND (:status IS NULL OR d.status = :status)
+          AND (:validity IS NULL OR d.validity = :validity)
+        """)
+    Page<Document> findStaffPage(@Param("departmentId") String departmentId,
+                                 @Param("keyword") String keyword,
+                                 @Param("status") ViewStatus status,
+                                 @Param("validity") ValidityStatus validity,
+                                 Pageable pageable);
+
     @Query("""
         SELECT d FROM Document d
         WHERE d.status = :status AND d.validity = :validity

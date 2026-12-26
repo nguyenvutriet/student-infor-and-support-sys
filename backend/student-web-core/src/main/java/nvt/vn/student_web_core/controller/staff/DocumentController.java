@@ -19,6 +19,19 @@ public class DocumentController {
         return documentService.staffList(title);
     }
 
+    /**
+     * Returns a filtered page; page is 1-based and size defaults to 10.
+     */
+    @GetMapping("/page")
+    public StaffPageResponse<DocumentResponse> page(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String validity,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer size) {
+        return documentService.staffPage(keyword, status, validity, page, size);
+    }
+
     @GetMapping("/{id}")
     public Object detail(@PathVariable Integer id) {
         return documentService.staffDetail(id);

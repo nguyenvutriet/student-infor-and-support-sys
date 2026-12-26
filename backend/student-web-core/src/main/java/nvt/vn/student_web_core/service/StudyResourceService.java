@@ -2,10 +2,14 @@ package nvt.vn.student_web_core.service;
 
 import lombok.RequiredArgsConstructor;
 import nvt.vn.student_web_core.model.*;
+import nvt.vn.student_web_core.payload.StaffPageResponse;
 import nvt.vn.student_web_core.payload.StudyResourceResponse;
 import nvt.vn.student_web_core.payload.staff.StudyResourceRequest;
 import nvt.vn.student_web_core.repository.StudyResourceRepo;
 import nvt.vn.student_web_core.util.AuthUtil;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -26,6 +30,21 @@ public class StudyResourceService {
     public List<StudyResourceResponse> list() {
         Staff staff = currentStaff();
         return resourceRepo.findAllByStaff(staff.getUserId()).stream().map(this::toResponse).toList();
+    }
+
+    public StaffPageResponse<StudyResourceResponse> page(String keyword, String resourceType, String status,
+                                                          Integer page, Integer size) {
+        Staff staff = currentStaff();
+        int pageNumber = page == null ? 1 : Math.max(1, page);
+        int pageSize = size == null ? 10 : Math.max(1, Math.min(size, 10));
+        PageRequest pageable = PageRequest.of(pageNumber - 1, pageSize,
+                Sort.by(Sort.Order.desc("createAt"), Sort.Order.desc("resourceId")));
+        Page<StudyResource> result = resourceRepo.findStaffPage(staff.getUserId(), normalizeKeyword(keyword),
+                parseResourceTypeFilter(resourceType), parseViewStatusFilter(status), pageable);
+
+        return new StaffPageResponse<>(result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber() + 1, result.getSize(), result.getTotalElements(), result.getTotalPages(),
+                result.isLast());
     }
 
     public StudyResourceResponse detail(Integer id) { return toResponse(owned(id)); }
@@ -144,6 +163,24 @@ public class StudyResourceService {
     }
 
     private boolean blank(String s) { return s == null || s.isBlank(); }
+
+    private String normalizeKeyword(String keyword) {
+        return blank(keyword) ? null : keyword.trim();
+    }
+
+    private ResourceType parseResourceTypeFilter(String resourceType) {
+        if (blank(resourceType) || "ALL".equalsIgnoreCase(resourceType.trim())) {
+            return null;
+        }
+        return ResourceType.valueOf(resourceType.trim().toUpperCase());
+    }
+
+    private ViewStatus parseViewStatusFilter(String status) {
+        if (blank(status) || "ALL".equalsIgnoreCase(status.trim())) {
+            return null;
+        }
+        return ViewStatus.valueOf(status.trim().toUpperCase());
+    }
 
     private FileAttachment upload(StudyResource r, MultipartFile file, List<String> uploaded) {
         CloudinaryService.UploadedFile up = cloudinaryService.upload(file, "study-resources");
