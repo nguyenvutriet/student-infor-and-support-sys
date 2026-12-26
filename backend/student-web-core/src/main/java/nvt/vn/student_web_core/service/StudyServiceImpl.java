@@ -10,8 +10,6 @@ import nvt.vn.student_web_core.payload.student.StudyResourceSummaryResponse;
 import nvt.vn.student_web_core.repository.DepartmentRepo;
 import nvt.vn.student_web_core.repository.StudyResourceRepo;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,48 +25,20 @@ public class StudyServiceImpl implements StudyService{
     private final StudyResourceRepo studyResourceRepo;
     private final DepartmentRepo departmentRepo;
 
+    private static final int DEFAULT_LATEST_LIMIT = 10;
+    private static final int MAX_LATEST_LIMIT = 50;
+
     @Override
+    @Transactional(readOnly = true)
     public List<StudyResourceSummaryResponse> getHotResources(Integer limit) {
 
-        Sort sort = Sort.by(Sort.Direction.DESC, "createAt");
-        Pageable page = PageRequest.of(0, limit, sort);
+        int size = (limit == null || limit < 1) ? DEFAULT_LATEST_LIMIT : Math.min(limit, MAX_LATEST_LIMIT);
 
-        List<StudyResource> resources = studyResourceRepo.findAll(page).getContent();
-
-        List<StudyResourceSummaryResponse> responses = resources.stream()
-                .map(resource -> {
-
-                    if(resource.getStatus() == ViewStatus.VISIBLE){
-                        List<StudyFileResponse> files = resource.getFiles().stream().map(
-                                file ->  {
-                                    StudyFileResponse fileResponse = new StudyFileResponse();
-                                    fileResponse.setFileId(file.getFileId());
-                                    fileResponse.setFileName(file.getFileName());
-                                    fileResponse.setFileType(file.getFileType());
-                                    fileResponse.setFileSize(file.getFileSize());
-                                    fileResponse.setFileUrl(file.getFileUrl());
-                                    return fileResponse;
-                                }
-                        ).toList();
-
-                        StudyResourceSummaryResponse response = new StudyResourceSummaryResponse();
-                        response.setTitle(resource.getTitle());
-                        response.setResourceId(response.getResourceId());
-                        response.setDescription(resource.getDescription());
-                        response.setCreateAt(resource.getCreateAt());
-                        response.isNew();
-                        response.setDepartmentId(resource.getStaff().getDepartment().getDepartmentId());
-                        response.setDepartmentName(resource.getStaff().getDepartment().getName());
-                        response.setFiles(files);
-
-                        return response;
-                    }
-                    return null;
-
-                }).toList();
-
-        return responses;
-
+        return studyResourceRepo
+                .findByStatusOrderByCreateAtDesc(ViewStatus.VISIBLE, PageRequest.of(0, size))
+                .stream()
+                .map(this::toSummary)
+                .toList();
     }
 
     @Override
@@ -104,6 +74,7 @@ public class StudyServiceImpl implements StudyService{
     }
 
     @Override
+    @Transactional(readOnly = true)
     public StudyResourceDetailResponse getResourceDetail(Integer resourceId) {
 
         StudyResource  resource = studyResourceRepo.findById(resourceId).orElseThrow(
@@ -133,15 +104,21 @@ public class StudyServiceImpl implements StudyService{
         response.setTitle(resource.getTitle());
         response.setDescription(resource.getDescription());
         response.setCreateAt(resource.getCreateAt());
+        response.setNew(isRecent(resource.getCreateAt()));
         response.setDepartmentId(resource.getStaff().getDepartment().getDepartmentId());
         response.setDepartmentName(resource.getStaff().getDepartment().getName());
+        response.setAuthorName(resource.getStaff().getFullName());
         response.setFiles(fileResponses);
 
         return response;
     }
 
+    private static boolean isRecent(LocalDateTime createAt) {
+        return createAt != null && createAt.isAfter(LocalDateTime.now().minusDays(7));
+    }
+
     private StudyResourceSummaryResponse toSummary(StudyResource r) {
-        Department dept = r.getStaff().getDepartment();
+        Department dept = r.getStaff() == null ? null : r.getStaff().getDepartment();
 
         List<StudyFileResponse> files = r.getFiles() == null ? List.of()
                 : r.getFiles().stream()
@@ -156,17 +133,14 @@ public class StudyServiceImpl implements StudyService{
                 })
                 .toList();
 
-        boolean isNew = r.getCreateAt() != null
-                && r.getCreateAt().isAfter(LocalDateTime.now().minusDays(7));
-
         StudyResourceSummaryResponse response = new StudyResourceSummaryResponse();
         response.setResourceId(r.getResourceId());
         response.setTitle(r.getTitle());
         response.setDescription(r.getDescription());
         response.setCreateAt(r.getCreateAt());
-        response.setNew(isNew);
-        response.setDepartmentId(dept.getDepartmentId());
-        response.setDepartmentName(dept.getName());
+        response.setNew(isRecent(r.getCreateAt()));
+        response.setDepartmentId(dept == null ? null : dept.getDepartmentId());
+        response.setDepartmentName(dept == null ? null : dept.getName());
         response.setFiles(files);
 
         return response;

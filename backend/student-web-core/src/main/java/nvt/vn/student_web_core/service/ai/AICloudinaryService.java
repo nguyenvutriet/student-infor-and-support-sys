@@ -102,6 +102,10 @@ public class AICloudinaryService {
 
         String publicId = UUID.randomUUID().toString();
 
+        if ("raw".equals(resourceType)) {
+            publicId += "." + extension;
+        }
+
         try {
             Map<?, ?> result = cloudinary.uploader().upload(
                     file.getBytes(),

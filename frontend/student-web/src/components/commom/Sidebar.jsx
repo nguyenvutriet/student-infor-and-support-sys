@@ -42,7 +42,7 @@ export default function Sidebar({ module, activeKey, onNavigate, badges = {}, us
         )}
       </nav>
 
-      <div className="ute-sidebar__footer">© HCMC University of Technology and Education</div>
+      <div className="ute-sidebar__footer">© HCMC University of Technology and Engineering</div>
     </aside>
 
     {/* Viền phải menu: bấm để thu gọn / mở rộng */}

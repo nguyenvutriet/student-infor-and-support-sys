@@ -22,7 +22,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -90,24 +90,25 @@ class StudyServiceImplTest {
         return f;
     }
 
-    /* ---------------- tai lieu moi nhat ---------------- */
 
     @Test
-    @DisplayName("getHotResources: lay theo limit, moi nhat truoc, map tieu de/mo ta/khoa/tep")
+    @DisplayName("getHotResources: lay theo limit, chi VISIBLE, moi nhat truoc, map day du ke ca resourceId va isNew")
     void hotResources_mapsVisible() {
-        StudyResource r = resource(1, "De cuong", ViewStatus.VISIBLE, LocalDateTime.of(2026, 1, 1, 8, 0));
+        StudyResource r = resource(1, "De cuong", ViewStatus.VISIBLE, LocalDateTime.now().minusDays(1));
         r.getFiles().add(file("f1"));
-        when(studyResourceRepo.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(r)));
+        when(studyResourceRepo.findByStatusOrderByCreateAtDesc(eq(ViewStatus.VISIBLE), any(Pageable.class)))
+                .thenReturn(List.of(r));
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
 
         List<StudyResourceSummaryResponse> result = service.getHotResources(6);
 
-        verify(studyResourceRepo).findAll(pageable.capture());
+        verify(studyResourceRepo).findByStatusOrderByCreateAtDesc(eq(ViewStatus.VISIBLE), pageable.capture());
         assertEquals(6, pageable.getValue().getPageSize());
         assertEquals(0, pageable.getValue().getPageNumber());
-        assertTrue(pageable.getValue().getSort().getOrderFor("createAt").isDescending());
         assertEquals(1, result.size());
         StudyResourceSummaryResponse s = result.get(0);
+        assertEquals(1, s.getResourceId());
+        assertTrue(s.isNew());
         assertEquals("De cuong", s.getTitle());
         assertEquals("Mo ta 1", s.getDescription());
         assertEquals("CNTT", s.getDepartmentId());
@@ -119,28 +120,51 @@ class StudyServiceImplTest {
     }
 
     @Test
-    @DisplayName("getHotResources: tai lieu bi an khong lo noi dung ra cho sinh vien")
-    void hotResources_hiddenNotExposed() {
+    @DisplayName("getHotResources: tai lieu cu hon 7 ngay khong co co isNew")
+    void hotResources_oldIsNotNew() {
+        StudyResource old = resource(3, "Cu", ViewStatus.VISIBLE, LocalDateTime.now().minusDays(30));
+        when(studyResourceRepo.findByStatusOrderByCreateAtDesc(eq(ViewStatus.VISIBLE), any(Pageable.class)))
+                .thenReturn(List.of(old));
+
+        assertFalse(service.getHotResources(6).get(0).isNew());
+    }
+
+    @Test
+    @DisplayName("getHotResources: truy van chi lay VISIBLE nen danh sach khong co phan tu null")
+    void hotResources_noNullItems() {
         StudyResource visible = resource(1, "Hien thi", ViewStatus.VISIBLE, LocalDateTime.now());
-        StudyResource hidden = resource(2, "Bi an", ViewStatus.HIDDEN, LocalDateTime.now());
-        when(studyResourceRepo.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(visible, hidden)));
+        when(studyResourceRepo.findByStatusOrderByCreateAtDesc(eq(ViewStatus.VISIBLE), any(Pageable.class)))
+                .thenReturn(List.of(visible));
 
         List<StudyResourceSummaryResponse> result = service.getHotResources(10);
 
-        List<StudyResourceSummaryResponse> exposed = result.stream().filter(Objects::nonNull).toList();
-        assertEquals(1, exposed.size());
-        assertEquals("Hien thi", exposed.get(0).getTitle());
-        assertTrue(exposed.stream().noneMatch(x -> "Bi an".equals(x.getTitle())));
+        assertTrue(result.stream().allMatch(Objects::nonNull));
+        assertEquals("Hien thi", result.get(0).getTitle());
+    }
+
+    @Test
+    @DisplayName("getHotResources: limit null / <= 0 -> dung mac dinh 10; limit qua lon -> toi da 50")
+    void hotResources_limitClamped() {
+        when(studyResourceRepo.findByStatusOrderByCreateAtDesc(eq(ViewStatus.VISIBLE), any(Pageable.class)))
+                .thenReturn(List.of());
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+
+        service.getHotResources(null);
+        service.getHotResources(0);
+        service.getHotResources(1000);
+
+        verify(studyResourceRepo, times(3)).findByStatusOrderByCreateAtDesc(eq(ViewStatus.VISIBLE), pageable.capture());
+        assertEquals(List.of(10, 10, 50), pageable.getAllValues().stream().map(Pageable::getPageSize).toList());
     }
 
     @Test
     @DisplayName("getHotResources: chua co tai lieu -> danh sach rong")
     void hotResources_empty() {
-        when(studyResourceRepo.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.<StudyResource>of()));
+        when(studyResourceRepo.findByStatusOrderByCreateAtDesc(eq(ViewStatus.VISIBLE), any(Pageable.class)))
+                .thenReturn(List.of());
         assertTrue(service.getHotResources(10).isEmpty());
     }
 
-    /* ---------------- tra cuu theo khoa ---------------- */
 
     @Test
     @DisplayName("Tra cuu: thieu loai tai lieu -> 400; khoa khong ton tai -> 404")
@@ -216,7 +240,6 @@ class StudyServiceImplTest {
         assertNull(year.getValue());
     }
 
-    /* ---------------- chi tiet tai lieu ---------------- */
 
     @Test
     @DisplayName("Chi tiet tai lieu: day du thong tin, khoa va cac tep")
@@ -235,6 +258,20 @@ class StudyServiceImplTest {
         assertEquals("CNTT", res.getDepartmentId());
         assertEquals("Cong nghe thong tin", res.getDepartmentName());
         assertEquals(List.of("a.pdf", "b.pdf"), res.getFiles().stream().map(f -> f.getFileName()).toList());
+        assertFalse(res.isNew());
+    }
+
+    @Test
+    @DisplayName("Chi tiet tai lieu: tai lieu moi dang (<= 7 ngay) co isNew va co ten nguoi dang")
+    void detail_newAndAuthor() {
+        staff.setFullName("Nguyen Van A");
+        StudyResource r = resource(7, "Moi", ViewStatus.VISIBLE, LocalDateTime.now().minusDays(2));
+        when(studyResourceRepo.findById(7)).thenReturn(Optional.of(r));
+
+        StudyResourceDetailResponse res = service.getResourceDetail(7);
+
+        assertTrue(res.isNew());
+        assertEquals("Nguyen Van A", res.getAuthorName());
     }
 
     @Test
